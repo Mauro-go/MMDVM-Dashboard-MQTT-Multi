@@ -1,6 +1,7 @@
 # MMDVM Dashboard MQTT Multi
 
-<img width="1920" height="1080" alt="MMDVM Dashboard MQTT Multi" src="https://github.com/user-attachments/assets/406f3872-0afe-47c6-a893-085d76e40e73" />
+<img width="1912" height="1075" alt="immagine" src="https://github.com/user-attachments/assets/8e2e0130-ba17-41c1-bf5d-d03a18f66667" />
+
 
 **Dashboard v0.2.0 · MQTT Agent v0.3.0-rc1**
 
