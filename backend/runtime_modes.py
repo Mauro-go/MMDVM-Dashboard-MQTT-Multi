@@ -1,4 +1,4 @@
-# IR3ZZO_RUNTIME_MODES_TOPIC_FIX3
+# N0CALL_RUNTIME_MODES_TOPIC_FIX3
 """Read-only runtime-mode state from MMDVMHost's native MQTT remote control."""
 import json
 import re
@@ -16,7 +16,7 @@ def topic_base(settings=None):
     """Resolve MMDVMHost *native* control topic, preserving MQTT case.
 
     A node's Agent prefix may use lowercase node_id even if MMDVMHost
-    publishes on mmdvm/IR3ZZO/response. Prefer its configured callsign.
+    publishes on mmdvm/N0CALL/response. Prefer its configured callsign.
     An explicit remote_control_topic always wins.
     """
     configured = dashboard_config.get('deployment', 'remote_control_topic', '').strip().strip('/')

@@ -65,7 +65,9 @@ def inspect_agent_archive(data):
         if len(names) != len(set(names)):
             raise ValueError("Elementi duplicati nell'archivio Agent")
 
-        if set(names) != required:
+        current = set(names) == {'agent/agent.py', 'agent/system_receiver.py', 'agent/README.md', 'agent/VERSION', 'agent/mmdvm-broker.json.example', 'agent/mobile_agent_guard.py', 'agent/rollback.sh', 'agent/system_worker.py', 'agent/test_offline.py', 'agent/mobile_agent_receiver.py', 'agent/mobile_agent_protocol.py', 'agent/update-agent.sh', 'agent/detect-mmdvm-config.py', 'agent/system_protocol.py', 'agent/MMDVM.ini.example', 'agent/broker.json.example', 'agent/system_executor.py', 'agent/agent.json.example', 'agent/gateway_monitor.py', 'agent/mobile_commands.py', 'agent/system_control.py', 'agent/mobile_mqtt.py', 'agent/setup_agent.py', 'agent/system-broker.json.example', 'agent/system_commands.py', 'agent/mmdvm-agent.service', 'agent/nxdn_monitor.py', 'agent/m17_monitor.py', 'agent/mobile_agent_executor.py', 'agent/install.sh', 'agent/mobile_agent_worker.py'}
+        base = "agent/" if current else ""
+        if not current and set(names) != required:
             raise ValueError("Struttura del pacchetto Agent non valida")
 
         total_size = 0
@@ -99,16 +101,12 @@ def inspect_agent_archive(data):
         if archive.testzip() is not None:
             raise ValueError("CRC archivio Agent non valido")
 
-        version = archive.read("VERSION").decode("utf-8").strip()
+        version = archive.read(base+"VERSION").decode("utf-8").strip()
 
-        if not parse_version(version):
+        if not parse_version(version) and not (current and re.fullmatch(r"\d+\.\d+\.\d+-rc\d+",version)):
             raise ValueError("Versione Agent non valida")
 
-        source = archive.read("agent.py").decode("utf-8")
-
-
-        source = archive.read("agent.py").decode("utf-8")
-
+        source = archive.read(base+"agent.py").decode("utf-8")
         declared_version = None
 
         for line in source.splitlines():
@@ -119,6 +117,8 @@ def inspect_agent_archive(data):
                     declared_version = value.strip().strip(chr(39) + chr(34))
                     break
 
+        if current and declared_version == "Path(__file__).with_name('VERSION').read_text().strip()":
+            declared_version = version
         if declared_version != version:
             raise ValueError("Versione Agent non corrispondente")
 
@@ -138,7 +138,7 @@ def inspect_agent_release_asset(release):
         (
             item for item in assets
             if isinstance(item, dict)
-            and item.get("name") == AGENT_ASSET_NAME
+            and item.get("name") in (AGENT_ASSET_NAME, "MMDVM-MQTT-Agent-0.3.0-rc1.zip")
         ),
         None,
     )
@@ -283,9 +283,17 @@ if __name__ == "__main__":
     print(json.dumps(check_updates(), indent=2, ensure_ascii=False))
 
 
+def agent_version_key(value):
+    match = re.fullmatch(r"(\d+)\.(\d+)\.(\d+)(?:-rc(\d+))?", value)
+    if not match:
+        return None
+    major, minor, patch, rc = match.groups()
+    return int(major), int(minor), int(patch), rc is None, int(rc or 0)
+
+
 def compare_agent_versions(installed_versions, package_version):
     """Confronta le versioni degli Agent remoti con quella del pacchetto."""
-    if not isinstance(package_version, str) or not parse_version(package_version):
+    if not isinstance(package_version, str) or not agent_version_key(package_version):
         return []
 
     results = []
@@ -294,10 +302,10 @@ def compare_agent_versions(installed_versions, package_version):
         if not isinstance(node_id, str):
             continue
 
-        if not isinstance(installed, str) or not parse_version(installed):
+        if not isinstance(installed, str) or not agent_version_key(installed):
             continue
 
-        if parse_version(installed) != parse_version(package_version):
+        if agent_version_key(installed) < agent_version_key(package_version):
             results.append({
                 "node_id": node_id,
                 "installed": installed,

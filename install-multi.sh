@@ -11,11 +11,21 @@ PORT=8090
 MQTT_PORT=1883
 SITE=mmdvm-dashboard-multi
 MODE=${1:---check}
+LANG_UI=${2:-it}
+prompt(){ if [[ $LANG_UI == en ]]; then printf '%s' "$2"; else printf '%s' "$1"; fi; }
 fail() { echo "ERRORE: $*" >&2; exit 1; }
 info() { echo "==> $*"; }
 [[ "$MODE" == --check || "$MODE" == --install ]] || fail 'Uso: install-multi.sh [--check|--install]'
 [[ $EUID -eq 0 && -f /etc/debian_version ]] || fail 'Richiesto Debian con accesso root.'
 [[ "$APP" == /* && "$APP" != / && "$APP" != *".."* && "$APP" != *$'\n'* ]] || fail 'Percorso APP non valido.'
+[[ "$APP" == /opt/mmdvm-dashboard-multi ]] || fail 'Use /opt/mmdvm-dashboard-multi'
+[[ ! -e "$STATE" && ! -L "$STATE" ]] || fail 'Existing admin state'
+for family in dmr nxdn; do
+  for ext in service timer; do
+    item=mmdvm-$family-ids-update@.$ext
+    [[ -f "$SRC/systemd/$item" && ! -e "/etc/systemd/system/$item" ]] || fail "$item"
+  done
+done
 [[ "$APP" != "$SRC" ]] || fail 'Directory applicazione uguale ai sorgenti.'
 [[ -f "$SRC/UPDATE_REPOSITORY" && ! -L "$SRC/UPDATE_REPOSITORY" ]] || fail 'UPDATE_REPOSITORY mancante.'
 UPDATE_REPOSITORY=$(cat "$SRC/UPDATE_REPOSITORY")
@@ -80,30 +90,53 @@ if [[ "$MODE" == --check ]]; then
   info 'Avvio installazione: ./install-multi.sh --install'
   exit 0
 fi
-read -r -p 'Nominativo primo ripetitore (es. IR3ZZO): ' CALLSIGN
+read -r -p "$(prompt "Nominativo primo ripetitore (es. N0CALL)" "First repeater callsign (e.g. N0CALL)"): " CALLSIGN
 CALLSIGN=${CALLSIGN%$'\r'}
 [[ "$CALLSIGN" =~ ^[A-Za-z0-9][A-Za-z0-9_-]{1,19}$ ]] || fail 'Nominativo non valido.'
 read -r -p "Node ID Agent [$CALLSIGN]: " NODE_ID
 NODE_ID=${NODE_ID:-$CALLSIGN}
 [[ "$NODE_ID" =~ ^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$ ]] || fail 'Node ID non valido.'
-read -r -p "Prefisso Agent [mmdvm/$NODE_ID/agent/v1]: " PREFIX
+read -r -p "$(prompt "Prefisso Agent" "Agent prefix") [mmdvm/$NODE_ID/agent/v1]: " PREFIX
 PREFIX=${PREFIX:-mmdvm/$NODE_ID/agent/v1}
-[[ "$PREFIX" =~ ^[A-Za-z0-9_-]+(/[A-Za-z0-9_-]+)*$ ]] || fail 'Prefisso Agent non valido.'
+[[ "$PREFIX" =~ ^[A-Za-z0-9_-]+(/[A-Za-z0-9_-]+)*$ ]] || fail "Invalid Agent prefix"
+read -r -p "$(prompt 'Topic eventi' 'Event topic') [mmdvm/$CALLSIGN/json]: " EVENTS
+EVENTS=${EVENTS:-mmdvm/$CALLSIGN/json}
+[[ "$EVENTS" =~ ^[A-Za-z0-9._-]+(/[A-Za-z0-9._-]+)*/json$ ]] || fail 'Invalid MQTT topic'
+read -r -p "$(prompt 'Abilitare comandi radio via Agent?' 'Enable radio control via Agent?') [y/N] " CONTROL
+MQTT_HOST=127.0.0.1
+MQTT_TLS=n
+read -r -p "$(prompt 'Broker esterno (vuoto per locale)' 'External broker (empty for local)'): " REMOTE
+if [[ -n "$REMOTE" ]]; then
+  [[ "$REMOTE" =~ ^[A-Za-z0-9][A-Za-z0-9.-]*$ ]] || fail 'Invalid broker host'
+  MQTT_MODE=external
+  MQTT_HOST=$REMOTE
+  read -r -p 'TLS [Y/n] ' MQTT_TLS
+  MQTT_TLS=${MQTT_TLS:-y}
+  case "${MQTT_TLS,,}" in
+    y|yes|s|si) MQTT_TLS=y; MQTT_PORT=8883 ;;
+    n|no) MQTT_TLS=n; MQTT_PORT=1883 ;;
+    *) fail 'Invalid TLS option' ;;
+  esac
+  read -r -p "MQTT port [$MQTT_PORT]: " NEW_PORT
+  MQTT_PORT=${NEW_PORT:-$MQTT_PORT}
+  [[ "$MQTT_PORT" =~ ^[1-9][0-9]{0,4}$ && "$MQTT_PORT" -le 65535 ]] || fail 'Invalid port'
+fi
+export EVENTS CONTROL LANG_UI MQTT_HOST MQTT_PORT MQTT_TLS
 if [[ "$MQTT_MODE" == existing ]]; then
   info 'Inserire username e password del broker esistente.'
 fi
 read -r -p 'Username MQTT [mmdvm-dashboard]: ' MQTT_USER
 MQTT_USER=${MQTT_USER:-mmdvm-dashboard}
 [[ "$MQTT_USER" =~ ^[A-Za-z0-9_.-]+$ ]] || fail 'Username MQTT non valido.'
-read -r -s -p 'Password MQTT (non visibile): ' MQTT_PASSWORD; echo
+read -r -s -p "$(prompt "Password MQTT (non visibile)" "MQTT password (hidden)"): " MQTT_PASSWORD; echo
 [[ -n "$MQTT_PASSWORD" ]] || fail 'Password MQTT obbligatoria.'
-read -r -s -p 'Ripeti password MQTT: ' MQTT_CONFIRM; echo
+read -r -s -p "$(prompt "Ripeti password MQTT" "Repeat MQTT password"): " MQTT_CONFIRM; echo
 [[ "$MQTT_PASSWORD" == "$MQTT_CONFIRM" ]] || fail 'Le password non corrispondono.'
 unset MQTT_CONFIRM
 DETECTED_IP=$(hostname -I 2>/dev/null | awk '{for(i=1;i<=NF;i++) if($i !~ /^127[.]/ && $i !~ /:/){print $i;exit}}')
 HTTPS_NAME=${DETECTED_IP:-127.0.0.1}
 if [[ "$WEB_MODE" != external ]]; then
-  read -r -p "Nome host HTTPS dedicato alla dashboard [$HTTPS_NAME]: " HTTPS_NAME_IN
+  read -r -p "$(prompt "Nome host HTTPS dedicato alla dashboard" "Dedicated HTTPS hostname") [$HTTPS_NAME]: " HTTPS_NAME_IN
   HTTPS_NAME=${HTTPS_NAME_IN:-$HTTPS_NAME}
   [[ "$HTTPS_NAME" =~ ^[A-Za-z0-9._-]+$ ]] || fail 'Indirizzo HTTPS non valido.'
   if [[ "$WEB_MODE" == apache_existing ]] && apache2ctl -S 2>&1 | grep -Fq "namevhost $HTTPS_NAME"; then
@@ -116,13 +149,14 @@ Riepilogo:
   App:       $APP
   Ripetitore: $CALLSIGN
   Agent:     $PREFIX
-  Broker MQTT: 127.0.0.1:$MQTT_PORT ($MQTT_MODE)
+  Broker MQTT: $MQTT_HOST:$MQTT_PORT ($MQTT_MODE, TLS=$MQTT_TLS)
+  Topic: $EVENTS
   Backend:   127.0.0.1:$PORT
   Web:       $WEB_MODE
   HTTPS:     $(if [[ "$WEB_MODE" == external ]]; then echo 'gestito dal servizio già esistente (proxy da configurare)'; else echo "https://$HTTPS_NAME/"; fi)
 
 SUMMARY
-read -r -p 'Confermi installazione? Scrivi INSTALLA: ' CONFIRM
+read -r -p "$(prompt "Confermi installazione? Scrivi INSTALLA" "Confirm installation by typing INSTALLA"): " CONFIRM
 [[ "$CONFIRM" == INSTALLA ]] || { info 'Annullato.'; exit 0; }
 [[ ! -e "$APP" ]] || fail 'Directory APP comparsa durante la conferma.'
 export DEBIAN_FRONTEND=noninteractive
@@ -143,6 +177,7 @@ install -o root -g root -m 0644 "$SRC/VERSION" "$APP/VERSION"
 install -d -o root -g root -m 0755 "$APP/scripts"
 for f in "$SRC"/scripts/update_*.py; do install -o root -g root -m 0644 "$f" "$APP/scripts/$(basename "$f")"; done
 install -o root -g root -m 0755 "$SRC/scripts/update-dmr-ids.sh" "$APP/scripts/update-dmr-ids.sh"
+install -o root -g root -m 0755 "$SRC/scripts/update-nxdn-ids.sh" "$APP/scripts/update-nxdn-ids.sh"
 cat > /etc/systemd/system/mmdvm-multi-update.service <<UNIT
 [Unit]
 Description=MMDVM Dashboard Multi verified updater
@@ -164,7 +199,9 @@ ReadWritePaths=$APP
 UNIT
 install -o root -g root -m 0644 "$SRC/systemd/mmdvm-multi-update.timer" /etc/systemd/system/mmdvm-multi-update.timer
 install -o root -g root -m 0644 "$SRC/systemd/mmdvm-dmr-ids-update@.service" /etc/systemd/system/mmdvm-dmr-ids-update@.service
+install -o root -g root -m 0644 "$SRC/systemd/mmdvm-nxdn-ids-update@.service" /etc/systemd/system/mmdvm-nxdn-ids-update@.service
 install -o root -g root -m 0644 "$SRC/systemd/mmdvm-dmr-ids-update@.timer" /etc/systemd/system/mmdvm-dmr-ids-update@.timer
+install -o root -g root -m 0644 "$SRC/systemd/mmdvm-nxdn-ids-update@.timer" /etc/systemd/system/mmdvm-nxdn-ids-update@.timer
 install -d -o root -g "$USER_NAME" -m 2770 "$APP/config"
 install -o root -g root -m 0644 "$SRC/UPDATE_REPOSITORY" "$APP/config/update-repository"
 APP="$APP" PORT="$PORT" python3 - <<'PYRUNTIME'
@@ -191,21 +228,24 @@ root=Path(os.environ['APP']); c=configparser.ConfigParser(interpolation=None)
 p=root/'config/dashboard.ini'; c.read(p)
 c.set('repeater','callsign',os.environ['CALLSIGN'])
 c.set('deployment','mode','remote')
+c.set('dashboard','language','en' if os.environ['LANG_UI']=='en' else 'it')
+(root/'data/mobile-control-settings.json').write_text(json.dumps({'enabled':os.environ['CONTROL'].lower() in ('y','s','yes','si')}))
 c.set('deployment','node_id',os.environ['NODE_ID'])
 c.set('deployment','agent_topic_prefix',os.environ['PREFIX'])
 c.set('paths','dmr_ids',str(root/'data/databases/DMRIds.dat'))
 c.set('paths','tg_list_dir',str(root/'data/databases'))
 c.set('paths','tg_list_file','TG_List.csv')
 with p.open('w') as h: c.write(h)
-settings=dict(host='127.0.0.1',port=1883,topic=f"mmdvm/{os.environ['CALLSIGN']}/json",username=os.environ['MQTT_USER'],password=os.environ['MQTT_PASSWORD'],tls=False)
+settings=dict(host=os.environ['MQTT_HOST'],port=int(os.environ['MQTT_PORT']),topic=os.environ['EVENTS'],username=os.environ['MQTT_USER'],password=os.environ['MQTT_PASSWORD'],tls=os.environ["MQTT_TLS"]=="y")
 q=root/'data/mqtt-settings.json'; q.write_text(json.dumps(settings,indent=2)+'\n'); q.chmod(0o600)
 PYCONFIG
-chown "$USER_NAME:$USER_NAME" "$APP/data/mqtt-settings.json"
+chown "$USER_NAME:$USER_NAME" "$APP/data/"{mqtt-settings,mobile-control-settings}.json
 chmod 0660 "$APP/config/dashboard.ini"
-printf 'MODE,TS,TG,LABEL,URL\nDMR,1,222,BM-IT,\n' > "$APP/data/databases/TG_List.csv"
+printf 'MODE,TS,TG,LABEL,URL\n' > "$APP/data/databases/TG_List.csv"
 chown "$USER_NAME:$USER_NAME" "$APP/data/databases/TG_List.csv"
 chmod 0640 "$APP/data/databases/TG_List.csv"
-[[ -s "$APP/data/databases/DMRIds.dat" ]] || "$APP/scripts/update-dmr-ids.sh" "$APP" || fail 'Download database DMR fallito.'
+[[ -s "$APP/data/databases/DMRIds.dat" ]] || "$APP/scripts/update-dmr-ids.sh" "$APP" || info 'DMR database download failed'
+"$APP/scripts/update-nxdn-ids.sh" "$APP" || info 'NXDN database download failed'
 openssl rand -hex 32 > "$STATE/session-secret"
 openssl rand -hex 24 > "$STATE/setup-token"
 chown -R "$USER_NAME:$USER_NAME" "$STATE"
@@ -220,9 +260,9 @@ if [[ "$MQTT_MODE" == new ]]; then
   mv -- "$TMPPASS" "/etc/mosquitto/$SITE.passwd"
   TMPPASS=
   cat > "/etc/mosquitto/conf.d/$SITE.conf" <<MOSQ
-  listener 1883 0.0.0.0
-  allow_anonymous false
-  password_file /etc/mosquitto/$SITE.passwd
+listener 1883 127.0.0.1
+allow_anonymous false
+password_file /etc/mosquitto/$SITE.passwd
 MOSQ
   chmod 0644 "/etc/mosquitto/conf.d/$SITE.conf"
 fi
@@ -336,7 +376,7 @@ if [[ "$MQTT_MODE" == new ]]; then
   systemctl restart mosquitto
 fi
 systemctl enable --now mmdvm-multi-collector.service mmdvm-dashboard-multi.service mmdvm-multi-telegram.service
-if [[ "$WEB_MODE" == apache_new ]]; then systemctl enable --now apache2; fi
+if [[ "$WEB_MODE" == apache_new ]]; then systemctl enable --now apache2; systemctl reload apache2; fi
 if [[ "$WEB_MODE" == apache_existing ]]; then systemctl reload apache2; fi
 if [[ "$MQTT_MODE" == new ]]; then
   systemctl is-active --quiet mosquitto || fail 'Mosquitto non attivo.'
@@ -345,7 +385,11 @@ for svc in mmdvm-dashboard-multi mmdvm-multi-collector mmdvm-multi-telegram; do
   systemctl is-active --quiet "$svc" || fail "Servizio non attivo: $svc"
 done
 systemctl enable --now "mmdvm-dmr-ids-update@$(basename "$APP").timer"
-systemctl enable --now mmdvm-multi-update.timer
+systemctl enable --now "mmdvm-nxdn-ids-update@$(basename "$APP").timer"
+for endpoint in api/config api/multi/nodes; do
+  curl -fsS --retry 5 --retry-connrefused --retry-delay 2 --max-time 8 "http://127.0.0.1:$PORT/$endpoint" -o /dev/null || fail "Check failed: $endpoint"
+done
+info "RC: mmdvm-multi-update.timer left disabled"
 if [[ "$WEB_MODE" == external ]]; then
   info "Backend pronto solo in locale: http://127.0.0.1:$PORT/"
   info "Per HTTPS configurare il reverse proxy esistente verso http://127.0.0.1:$PORT/"
@@ -356,7 +400,7 @@ fi
 echo '=============================================='
 echo '       CONFIGURAZIONE AMMINISTRATORE'
 echo '=============================================='
-echo "Setup token: $(cat "$STATE/setup-token")"
+echo "Setup token file: $STATE/setup-token"
 echo 'Conservare il token in luogo sicuro.'
 echo '=============================================='
 info 'MQTT TCP/1883 non cifrato: usare LAN/VPN o configurare TLS prima di esporlo su Internet.'

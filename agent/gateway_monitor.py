@@ -8,12 +8,16 @@ from pathlib import Path
 import re
 import subprocess
 import time
+from m17_monitor import collect_m17
+from nxdn_monitor import NXDNMonitor
 
 GATEWAYS = (
     'dmrgateway',
     'ysfgateway',
     'dstargateway',
     'aprsgateway',
+    'm17gateway',
+    'nxdngateway',
 )
 
 # A successful historical event is not proof of a live connection.
@@ -149,6 +153,9 @@ class GatewayMonitor:
     def __init__(self, dmr_config=DMR_CONFIG):
         self.cache = {}
         self.dmr_config = Path(dmr_config)
+        self.nxdn_monitor = NXDNMonitor(
+            self.dmr_config.with_name('NXDNGateway.ini')
+        )
 
     def invocation(self, gateway):
         output = command([
@@ -199,11 +206,35 @@ class GatewayMonitor:
             self.cache[gateway] = previous
 
         if active != 'active' or not invocation:
+            if gateway == 'nxdngateway':
+                self.nxdn_monitor.stop()
             previous['connections'] = {}
+            previous.pop('last_poll', None)
             return {
                 'gateway': gateway,
                 'service': active,
                 'connections': {},
+            }
+
+        if gateway == 'nxdngateway':
+            return {
+                'gateway': gateway,
+                'service': active,
+                'connections': self.nxdn_monitor.collect(),
+            }
+
+        if gateway == 'm17gateway':
+            now = time.monotonic()
+            if now - previous.get('last_poll', float('-inf')) >= 30:
+                previous['connections'] = collect_m17(
+                    self.dmr_config.with_name('M17Gateway.ini')
+                )
+                previous['last_poll'] = now
+
+            return {
+                'gateway': gateway,
+                'service': active,
+                'connections': previous['connections'],
             }
 
         states = previous['connections']

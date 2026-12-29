@@ -1,0 +1,10 @@
+[Unit]
+Description=Aggiornamento database ID NXDN per %i
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=oneshot
+User=root
+ExecStart=/opt/%i/scripts/update-nxdn-ids.sh /opt/%i
+TimeoutStartSec=240

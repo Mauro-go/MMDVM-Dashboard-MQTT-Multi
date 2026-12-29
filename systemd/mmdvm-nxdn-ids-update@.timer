@@ -1,0 +1,11 @@
+[Unit]
+Description=Aggiornamento settimanale database ID NXDN per %i
+
+[Timer]
+OnCalendar=Sun *-*-* 04:45:00
+Persistent=true
+RandomizedDelaySec=15min
+Unit=mmdvm-nxdn-ids-update@%i.service
+
+[Install]
+WantedBy=timers.target

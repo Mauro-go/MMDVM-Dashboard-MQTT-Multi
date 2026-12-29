@@ -5,12 +5,12 @@
 <section><h2>Ripetitori</h2><ul id="nodes"></ul><p id="nodeMessage" role="status" aria-live="polite"></p></section><section id="deletedSection" hidden><h2>Ripetitori eliminati</h2><p>I dati e le credenziali sono conservati. Ripristina un ripetitore per renderlo nuovamente disponibile.</p><ul id="deletedNodes"></ul></section>
 <section><h2>Aggiungi ripetitore remoto</h2><p>Usa il node_id e i topic configurati sul ripetitore. Il topic eventi deve essere esatto, senza + o #. Il prefisso Agent deve terminare con /node_id.</p>
 <form id="create">
-<label>Callsign<input name="callsign" placeholder="IR3ABC" required maxlength="20" pattern="[A-Za-z0-9][A-Za-z0-9-]{1,19}"></label>
-<label>node_id<input name="node_id" placeholder="ir3abc" required maxlength="64"></label>
+<label>Callsign<input name="callsign" placeholder="N0CALL" required maxlength="20" pattern="[A-Za-z0-9][A-Za-z0-9-]{1,19}"></label>
+<label>node_id<input name="node_id" placeholder="n0call" required maxlength="64"></label>
 <label>Broker MQTT<input name="host" value="127.0.0.1" required></label>
 <label>Porta MQTT<input name="port" type="number" min="1" max="65535" value="1883" required></label>
-<label>Topic eventi<input name="topic" placeholder="mmdvm/ir3abc/json" required></label>
-<label>Prefisso Agent<input name="agent_topic_prefix" placeholder="mmdvm-agent/ir3abc" required></label>
+<label>Topic eventi<input name="topic" placeholder="mmdvm/n0call/json" required></label>
+<label>Prefisso Agent<input name="agent_topic_prefix" placeholder="mmdvm/n0call/agent/v1" required></label>
 <label>Utente MQTT<input name="mqtt_username" autocomplete="off"></label>
 <label>Password MQTT<input name="mqtt_password" type="password" autocomplete="new-password"></label>
 <label class="check wide"><input name="tls" type="checkbox">Usa TLS per MQTT</label>

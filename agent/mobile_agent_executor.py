@@ -44,7 +44,7 @@ class MMDVMExecutor:
         connected = threading.Event()
         subscribed = threading.Event()
 
-        client = mqtt.Client(
+        client = mqtt.Client(*([mqtt.CallbackAPIVersion.VERSION2] if hasattr(mqtt,"CallbackAPIVersion") else []),
             client_id="",
             clean_session=True,
         )
@@ -56,15 +56,16 @@ class MMDVMExecutor:
             )
 
         if self.broker.get("tls"):
-            client.tls_set()
+            client.tls_set(ca_certs=self.broker.get("ca_file"))
 
-        def on_connect(c, userdata, flags, rc):
+        def on_connect(c, userdata, flags, rc, properties=None):
             if rc == 0:
                 connected.set()
                 c.subscribe(self.base + "/response", qos=1)
 
-        def on_subscribe(c, userdata, mid, granted_qos):
-            subscribed.set()
+        def on_subscribe(c, userdata, mid, granted_qos, properties=None):
+            if granted_qos and all(q in (0,1,2) for q in granted_qos):
+                subscribed.set()
 
         def on_message(c, userdata, msg):
             if msg.topic == self.base + "/response" and not msg.retain:
@@ -102,6 +103,7 @@ class MMDVMExecutor:
             while not responses.empty():
                 responses.get_nowait()
 
+            kind = None
             send(command)
 
             deadline = time.monotonic() + self.timeout

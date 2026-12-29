@@ -376,7 +376,7 @@ class Registry:
                                  'ctcss', 'dmr_color_code'),
                     'modes': (),
                     'station': ('organization', 'organization_description',
-                                'maintainers', 'collaboration'),
+                                'maintainers', 'collaboration', 'repeater_info'),
                     'hardware': ('radio', 'modem', 'computer', 'antenna'),
                     'images': ('banner', 'repeater', 'logo'),
                     'links': ('dstar_dashboard', 'dstar_dashboard_label',
@@ -396,6 +396,8 @@ class Registry:
                         if not cfg.has_option(section, key):
                             raise ValueError(f'Template incompleto: manca {section}.{key}')
                 cfg['deployment'].update(mode='remote', node_id=node_id, agent_topic_prefix=prefix)
+                cfg["repeater"]["callsign"] = callsign
+                cfg["paths"].update(dmr_ids=str(BASE_DIR / "data/databases/DMRIds.dat"), tg_list_dir=str(BASE_DIR / "data/databases"), tg_list_file="TG_List.csv")
                 with (directory / 'dashboard.ini').open('w') as handle:
                     cfg.write(handle)
                 os.chmod(directory / 'dashboard.ini', 0o600)
@@ -578,13 +580,40 @@ def configure_multi(app):
                 for quote in ('"', "'", chr(96)):
                     text = text.replace(quote + path, quote + prefix + path)
             text = text.replace('href="/"', 'href="' + prefix + '/"')
-        menu = '<nav id="multi-nav" style="padding:10px;background:#182431;color:white;font:14px sans-serif;display:flex;gap:14px;align-items:center"><label for="multi-select">Ripetitore</label><select id="multi-select" aria-label="Ripetitore"></select><a style="color:white" href="' + prefix + '/api/admin/">Admin</a>'
+        menu = '<nav id="multi-nav" style="padding:10px;background:#182431;color:white;font:14px sans-serif;display:flex;flex-wrap:wrap;gap:14px;align-items:center"><label for="multi-select">Ripetitore</label><select id="multi-select" aria-label="Ripetitore"></select><a style="color:white" href="' + prefix + '/api/admin/">Admin</a>'
         if not slug:
             menu += '<a style="color:white" href="/admin/multi/">Gestione Multi</a>'
         if '/admin/' in request.path:
             menu += '<a style="color:white;margin-left:auto;font-weight:bold" href="' + prefix + '/">⌂ Torna alla Dashboard</a>'
+        if '/admin/' not in request.path:
+            menu += """<select id="multi-language" aria-label="Language" style="margin-left:auto;background:#182431;color:white;border:1px solid #536478;border-radius:5px;padding:5px;cursor:pointer" onchange="localStorage.setItem('mmdvm-language',this.value);location.reload()"><option value="it">🇮🇹 IT</option><option value="en">🇬🇧 EN</option></select>"""
         menu += '</nav><script>fetch("/api/multi/nodes",{cache:"no-store"}).then(r=>r.json()).then(nodes=>{const s=document.getElementById("multi-select");for(const n of nodes){const o=document.createElement("option");o.value=n.url;o.textContent=n.callsign;o.selected=n.url===' + json.dumps(prefix + '/') + ';s.append(o)}s.onchange=()=>location.assign(s.value)}).catch(()=>{});</script>'
         menu += '<script>window.addEventListener("multi-nodes-changed",()=>fetch("/api/multi/nodes",{cache:"no-store"}).then(r=>r.json()).then(nodes=>{const s=document.getElementById("multi-select");if(!s)return;const current=s.value;s.replaceChildren();for(const n of nodes){const o=document.createElement("option");o.value=n.url;o.textContent=n.callsign;o.selected=n.url===current;s.append(o)}}).catch(()=>{}));</script>'
+        menu += """<script>
+(function(){
+    function translateMultiNav(){
+        const it = document.documentElement.lang !== "en";
+        const nav = document.getElementById("multi-nav");
+        if (!nav) return;
+        const label = nav.querySelector('label[for="multi-select"]');
+        if (label) label.textContent = it ? "Ripetitore" : "Repeater";
+        const select = document.getElementById("multi-select");
+        if (select) select.setAttribute("aria-label", it ? "Ripetitore" : "Repeater");
+        nav.querySelectorAll("a").forEach(a=>{
+            const text = a.textContent.trim();
+            if (["Gestione Multi","Multi Management"].includes(text))
+                a.textContent = it ? "Gestione Multi" : "Multi Management";
+            if (["⌂ Torna alla Dashboard","⌂ Back to Dashboard"].includes(text))
+                a.textContent = it ? "⌂ Torna alla Dashboard" : "⌂ Back to Dashboard";
+        });
+    }
+    new MutationObserver(translateMultiNav).observe(
+        document.documentElement,
+        {attributes:true,attributeFilter:["lang"]}
+    );
+    translateMultiNav();
+})();
+</script>"""
         text = re.sub(r'(<body\b[^>]*>)', lambda m: m.group(1) + menu, text, count=1, flags=re.I)
         response.set_data(text)
         response.headers.pop('ETag', None)

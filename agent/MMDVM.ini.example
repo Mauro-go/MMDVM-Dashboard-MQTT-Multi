@@ -1,0 +1,15 @@
+; Fragment only / Solo estratto
+[Log]
+MQTTLevel=1
+
+[MQTT]
+Host=127.0.0.1
+Port=1883
+Auth=1
+Username=CHANGE_ME
+Password=CHANGE_ME
+Keepalive=60
+Name=mmdvm/N0CALL
+
+[Remote Control]
+Enable=0

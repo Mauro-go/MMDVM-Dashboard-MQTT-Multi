@@ -246,7 +246,7 @@ html,body {
 }
 
 /* MODI */
-/* IR3ZZO_RUNTIME_MODES_V1: same runtime colors as the main dashboard */
+/* N0CALL_RUNTIME_MODES_V1: same runtime colors as the main dashboard */
 .mode { color:#e7bf77; border-color:rgba(231,191,119,.25); background:rgba(231,191,119,.07); }
 .mode.fm { color:#e7bf77; border-color:rgba(231,191,119,.25); background:rgba(231,191,119,.07); }
 .mode.is-on, .mode.fm.is-on { color:#48e69a; border-color:rgba(72,230,154,.35); background:rgba(72,230,154,.07); }
@@ -504,6 +504,19 @@ html,body {
     box-shadow: 0 0 14px rgba(246,173,85,.14);
 }
 
+
+/* HERO_COMPACT_RIGHT_ONLY_V2 */
+@media (min-width:901px) {
+  .hero { align-items:start; }
+  .hero > .main-card { height:500px; min-height:500px; box-sizing:border-box; padding:19px 25px; }
+  .main-card .repeater-name { margin-top:3px; }
+  .main-card .freq-row { margin-top:16px; gap:12px; }
+  .main-card .freq { padding:14px 18px; }
+  .main-card .radio-grid { margin-top:13px; gap:12px; }
+  .main-card .radio-item { padding:12px 15px; }
+  .main-card .modes { margin-top:14px; }
+  .main-card .mode { padding:5px 11px; }
+}
 </style>
 </head>
 
@@ -591,6 +604,7 @@ html,body {
                 <span class="mode" id="modeYSF">YSF</span>
                 <span class="mode fm" id="modeFM">FM ANALOG</span>
             </div>
+            <div id="repeaterExtraInfo" hidden style="margin-top:13px;padding:10px 13px;border:1px solid #263d51;border-radius:9px;color:#cbd5e1;font-size:13px;line-height:1.45;white-space:pre-wrap;overflow-wrap:anywhere;max-height:3em;overflow:hidden"></div>
 
         </div>
 
@@ -701,15 +715,7 @@ html,body {
 
     <div class="footer" id="pageFooter"></div>
 
-<div id="iv3scp-github-credit"
-     style="margin:24px auto 12px;padding:12px 10px;
-            text-align:center;color:#8294a7;font-size:12px;
-            border-top:1px solid rgba(120,150,175,.18);">
-  MMDVM Dashboard by IV3SCP ·
-  <a href="https://github.com/Mauro-go/MMDVM-Dashboard"
-     target="_blank" rel="noopener noreferrer"
-     style="color:#5ca9ff;text-decoration:none;">GitHub ↗</a>
-</div>
+
 
 
 </div>
@@ -746,6 +752,8 @@ async function loadLanguage(language) {
 
         translations = await response.json();
         document.documentElement.lang = lang;
+        const selector = document.getElementById("multi-language");
+        if (selector) selector.value = lang;
 
     } catch (error) {
         console.error(`Language ${lang}:`, error);
@@ -781,10 +789,16 @@ async function loadAboutConfig() {
         const station = cfg.station || {};
         const hw = cfg.hardware || {};
         const images = cfg.images || {};
+        const info = document.getElementById('repeaterExtraInfo');
+        if (info) {
+            const lines = String(cfg.station?.repeater_info || '').split(/\r?\n/).slice(0,2).map(x=>x.trim()).filter(Boolean);
+            info.textContent = lines.join('\n');
+            info.hidden = !lines.length;
+        }
         const modes = cfg.modes || {};
 
         await loadLanguage(
-            cfg.dashboard?.language || "en"
+            localStorage.getItem("mmdvm-language") || cfg.dashboard?.language || "en"
         );
 
         applyTranslations();
@@ -893,7 +907,7 @@ async function loadAboutConfig() {
 
 
 
-// IR3ZZO_RUNTIME_MODES_V1: read-only live state, never inferred from MMDVM.ini.
+// N0CALL_RUNTIME_MODES_V1: read-only live state, never inferred from MMDVM.ini.
 async function loadAboutRuntimeModes() {
     const ids = {dmr:'modeDMR', dstar:'modeDSTAR', ysf:'modeYSF', fm:'modeFM'};
     try {
@@ -1042,7 +1056,9 @@ async function loadGatewayLinks() {
         dmrgateway: "DMRGateway",
         ysfgateway: "YSFGateway",
         dstargateway: "DStarGateway",
-        aprsgateway: "APRSGateway"
+        aprsgateway: "APRSGateway",
+        m17gateway: "M17Gateway",
+        nxdngateway: "NXDNGateway"
     };
 
     function formatTime(value) {

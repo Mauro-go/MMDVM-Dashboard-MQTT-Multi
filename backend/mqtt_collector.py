@@ -1,3 +1,4 @@
+from zoneinfo import ZoneInfo
 from mobile_control_health import update as mobile_heartbeat
 #!/usr/bin/env python3
 """Dashboard-only MQTT collector; reconnects when private settings change.
@@ -15,7 +16,8 @@ import paho.mqtt.client as mqtt
 from mqtt_store import connect, save, init_gateway_links, save_gateway_link, save_gateway_connection, save_dstar_link_history
 from mqtt_settings import SETTINGS, load
 import remote_agent
-import runtime_modes  # IR3ZZO_RUNTIME_MODES_V1
+import runtime_modes  # N0CALL_RUNTIME_MODES_V1
+import current_mode
 from mobile_control_settings import enabled as mobile_control_enabled
 from mobile_dispatcher import MobileDispatcher
 from mobile_engine import CommandEngine
@@ -27,29 +29,27 @@ from mmdvm_log_writer import save_log, cleanup_logs
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
 logger = logging.getLogger("mqtt-collector")
 
-RETENTION_HOURS = 48
 CLEANUP_CHECK_INTERVAL = 60  # seconds; no additional service or timer
 
 
 def cleanup_old_events(db):
-    """Remove expired events without deleting the database or WAL files.
-
-    SQLite datetime() interprets ISO-8601 timestamps with UTC offsets and
-    fractional seconds, and compares them to the current UTC time.
-    """
+    # The host's local timezone defines the start of the current day.
+    midnight = datetime.now(ZoneInfo("Europe/Rome")).replace(hour=0, minute=0, second=0, microsecond=0)
+    cutoff = midnight.astimezone(timezone.utc).isoformat()
     before = db.total_changes
-    db.execute(
-        "DELETE FROM events WHERE datetime(timestamp) < datetime('now', ?)",
-        (f"-{RETENTION_HOURS} hours",),
-    )
+    db.execute("DELETE FROM events WHERE datetime(timestamp) < datetime(?)", (cutoff,))
     db.commit()
     removed = db.total_changes - before
-    # PASSIVE does not wait for dashboard readers and is safe in WAL mode.
     db.execute("PRAGMA wal_checkpoint(PASSIVE)").fetchone()
-    logger.info("SQLite cleanup completed: removed %d events older than %d hours", removed, RETENTION_HOURS)
+    logger.info("SQLite cleanup completed: removed %d events before local midnight (%s)", removed, cutoff)
 
 
+import live_reflectors as lr
 def on_message(client, userdata, msg):
+    try:
+        lr.receive(client,msg)
+    except Exception:
+        logger.exception("Reflector response error")
     try:
         if userdata.get("log_topic") and mqtt.topic_matches_sub(userdata["log_topic"], msg.topic):
             save_log(msg.topic, msg.payload)
@@ -81,6 +81,8 @@ def on_message(client, userdata, msg):
             return
         event = json.loads(msg.payload.decode("utf-8"))
         if not isinstance(event, dict) or not accept_event(msg.topic, event):
+            return
+        if current_mode.ingest(msg.topic, event, remote_base):
             return
         for mode, payload in event.items():
             if not isinstance(payload, dict):
@@ -134,15 +136,19 @@ def main():
     agent_retry_at = 0.0
     current = None
     retry_at = 0
-    last_cleanup_date = None
+    last_cleanup_date = datetime.now(ZoneInfo("Europe/Rome")).date()  # First cleanup at next midnight
     next_cleanup_check = 0.0
     try:
         while True:
             now = time.monotonic()
             mobile_heartbeat()
+            try:
+                lr.tick(client)
+            except Exception:
+                logger.exception("Reflector query error")
             if now >= next_cleanup_check:
                 next_cleanup_check = now + CLEANUP_CHECK_INTERVAL
-                today = datetime.now().date()  # local date, midnight rollover
+                today = datetime.now(ZoneInfo("Europe/Rome")).date()  # Italian calendar date
                 if today != last_cleanup_date:
                     try:
                         cleanup_old_events(db)
@@ -256,6 +262,7 @@ def main():
                     ):
                         if rc == 0:
                             c.subscribe(subscribed_topic, qos=0)
+                            lr.setup(c,{t:t.split("/")[-2] for t in subscribed_gateways})
                             if subscribed_log_topic:
                                 c.subscribe(subscribed_log_topic, qos=0)
                                 logger.info("Subscribed MMDVMHost logs: %s", subscribed_log_topic)
@@ -270,6 +277,11 @@ def main():
                             logger.info("Subscribed: %s", subscribed_topic)
                         else:
                             logger.error("MQTT connect error: %s", rc)
+                    def disconnected(c, userdata, rc):
+                        current_mode.invalidate()
+
+                    new_client.on_disconnect = disconnected
+                    current_mode.invalidate()
                     new_client.on_connect = connected
                     if settings.get("username"):
                         new_client.username_pw_set(settings["username"], settings.get("password") or None)
@@ -374,8 +386,10 @@ def main():
                         client.publish(remote_base + '/command', 'status', qos=0)
                     rc = client.loop(timeout=1.0)
                     if rc != mqtt.MQTT_ERR_SUCCESS:
+                        current_mode.invalidate()
                         client.reconnect()
                 except Exception as exc:
+                    current_mode.invalidate()
                     logger.warning("MQTT reconnect pending: %s", exc)
                     time.sleep(3)
             else:

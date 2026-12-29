@@ -50,24 +50,36 @@ REPEATER_CALLSIGN = get_repeater_callsign()
 def load_dmr_ids():
     database = {}
 
+    path = dashboard_config.get_path("dmr_ids")
     try:
-        with open(dashboard_config.get_path("dmr_ids"), "r", errors="replace") as f:
-            for line in f:
-                parts = line.strip().split(None, 2)
-
-                if len(parts) < 2:
-                    continue
-
-                radio_id = parts[0]
-
-                if not radio_id.isdigit():
-                    continue
-
-                database[radio_id] = {
-                    "callsign": parts[1],
-                    "name": parts[2] if len(parts) > 2 else ""
-                }
-
+        if str(path).lower().endswith(".csv"):
+            import csv
+            with open(path, "r", encoding="utf-8-sig", errors="replace", newline="") as f:
+                reader = csv.DictReader(f)
+                required = {"RADIO_ID", "CALLSIGN", "FIRST_NAME", "LAST_NAME", "CITY", "STATE", "COUNTRY"}
+                if not reader.fieldnames or not required.issubset(set(reader.fieldnames)):
+                    raise ValueError("CSV RadioID: colonne richieste mancanti")
+                for row in reader:
+                    radio_id = (row.get("RADIO_ID") or "").strip()
+                    if not radio_id.isdigit():
+                        continue
+                    database[radio_id] = {
+                        "callsign": (row.get("CALLSIGN") or "").strip(),
+                        "name": " ".join(x for x in ((row.get("FIRST_NAME") or "").strip(), (row.get("LAST_NAME") or "").strip()) if x),
+                        "city": (row.get("CITY") or "").strip(),
+                        "state": (row.get("STATE") or "").strip(),
+                        "country": (row.get("COUNTRY") or "").strip(),
+                    }
+        else:
+            with open(path, "r", errors="replace") as f:
+                for line in f:
+                    parts = line.strip().split(None, 2)
+                    if len(parts) < 2 or not parts[0].isdigit():
+                        continue
+                    database[parts[0]] = {
+                        "callsign": parts[1],
+                        "name": parts[2] if len(parts) > 2 else ""
+                    }
     except OSError:
         pass
 
@@ -137,6 +149,30 @@ def get_callsign_names():
         _CALLSIGN_NAMES_SOURCE = ids
 
     return _CALLSIGN_NAMES
+
+
+_CALLSIGN_LOCATIONS = {}
+_CALLSIGN_LOCATIONS_SOURCE = None
+
+def get_operator_location(callsign, radio_id=None):
+    """Dati geografici opzionali dal database DMR configurato (DAT o CSV)."""
+    global _CALLSIGN_LOCATIONS, _CALLSIGN_LOCATIONS_SOURCE
+    ids = get_dmr_ids()
+    entry = ids.get(str(radio_id or "").strip()) if radio_id else None
+    if not entry:
+        if _CALLSIGN_LOCATIONS_SOURCE is not ids:
+            index = {}
+            for record in ids.values():
+                key = str(record.get("callsign") or "").strip().upper()
+                if key and record.get("city") and (record.get("state") or record.get("country")):
+                    index.setdefault(key, record)
+            _CALLSIGN_LOCATIONS = index
+            _CALLSIGN_LOCATIONS_SOURCE = ids
+        key = str(callsign or "").strip().upper().split("/")[0].split()[0] if str(callsign or "").strip() else ""
+        entry = _CALLSIGN_LOCATIONS.get(key)
+    if not entry or not entry.get("city") or not (entry.get("state") or entry.get("country")):
+        return {}
+    return {k: entry[k] for k in ("city", "state", "country") if entry.get(k)}
 
 
 def get_operator_name(callsign):
@@ -272,6 +308,9 @@ def parse_line(line):
             if dmr_user:
                 event["callsign"] = dmr_user["callsign"]
                 event["name"] = dmr_user["name"]
+                for field in ("city", "state", "country"):
+                    if dmr_user.get(field):
+                        event[field] = dmr_user[field]
 
         return event
 
@@ -319,7 +358,7 @@ def load_recent():
 
     # Stato temporaneo per YSF NET.
     # La riga iniziale contiene anche il ponte/nodo di ingresso:
-    # "received network data from IV3JDV ... at IR3UIC"
+    # "received network data from N0CALL ... at N0CALL"
     # mentre la riga END contiene durata/loss ma non il ponte.
     ysf_net_bridge = {}
 
@@ -523,10 +562,10 @@ def load_recent():
                         tg = event["destination"].replace("TG ", "").strip()
                         ts = str(event["slot"]) if event["slot"] is not None else ""
 
-                        event["destination"] = tg_labels.get(
-                            (ts, tg),
-                            tg
-                        )
+                        label = tg_labels.get((ts, tg))
+                        event["destination"] = label or tg
+                        if label:
+                            event["destination_tg"] = tg
 
                     found.append(event)
 
@@ -682,7 +721,7 @@ def parse_live_header(line):
         source = data.get("source", "").strip()
 
         # YSF NET: se MMDVMHost indica il ponte/nodo di ingresso,
-        # visualizza CALLSIGN/PONTE (es. IV3JDV/IR3UIC).
+        # visualizza CALLSIGN/PONTE (es. N0CALL/N0CALL).
         if event_type == "ysf_net":
             bridge = (data.get("bridge") or "").strip()
             if bridge:
@@ -710,6 +749,9 @@ def parse_live_header(line):
             if dmr_user:
                 event["callsign"] = dmr_user["callsign"]
                 event["name"] = dmr_user["name"]
+                for field in ("city", "state", "country"):
+                    if dmr_user.get(field):
+                        event[field] = dmr_user[field]
 
         try:
             dt_utc = datetime.strptime(
@@ -758,6 +800,9 @@ def parse_live_header(line):
         if dmr_user:
             event["callsign"] = dmr_user["callsign"]
             event["name"] = dmr_user["name"]
+            for field in ("city", "state", "country"):
+                if dmr_user.get(field):
+                    event[field] = dmr_user[field]
 
         try:
             dt_utc = datetime.strptime(

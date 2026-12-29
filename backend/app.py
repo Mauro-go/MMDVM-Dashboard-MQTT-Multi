@@ -15,8 +15,10 @@ BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 FRONTEND_DIR = os.path.join(BASE_DIR, "frontend")
 
 sys.path.insert(0, os.path.join(BASE_DIR, "backend"))
-from parser import load_live, get_repeater_callsign, get_operator_name, get_dmr_ids
-from mqtt_sessions import reconstruct, dt
+from parser import load_live, get_repeater_callsign, get_operator_name, get_dmr_ids, get_operator_location
+from nxdn_ids import get_nxdn_ids
+from mqtt_sessions import nxdn_destination
+from mqtt_sessions import reconstruct, reconstruct_live, dt
 from dstar_reflector import resolve_dstar_reflector_at
 from datetime import datetime, timezone
 from zoneinfo import ZoneInfo
@@ -28,20 +30,9 @@ from mobile_control import mobile_control_bp
 app.register_blueprint(admin_bp)
 app.register_blueprint(mobile_control_bp)
 
-# Chiave persistente per le sessioni Flask.
-import secrets
+from admin_api import configure_admin_app
+configure_admin_app(app)
 from pathlib import Path
-
-_secret_file = Path("/opt/mmdvm-dashboard-multi/config/session-secret")
-if not _secret_file.is_file():
-    _secret_file.write_text(secrets.token_hex(32) + "\n")
-    _secret_file.chmod(0o600)
-
-app.secret_key = _secret_file.read_text().strip()
-MMDVM_SESSION_SECRET_FILE = str(_secret_file)
-
-
-
 
 def read_repeater_info():
     if remote_agent.enabled():
@@ -185,6 +176,7 @@ def api_gateway_links():
     gateways = (
         "dmrgateway", "ysfgateway",
         "dstargateway", "aprsgateway",
+        "m17gateway", "nxdngateway",
     )
 
     def parse_time(value):
@@ -269,6 +261,16 @@ def api_gateway_links():
                 is_fresh = available
                 verified = available and state == "connected"
 
+                if name in ("m17gateway", "nxdngateway"):
+                    is_fresh = available and info.get("fresh") is True
+                    verified = (
+                        is_fresh
+                        and state == "connected"
+                        and info.get("verified") is True
+                    )
+                    if not is_fresh:
+                        state = "unknown"
+
                 event_time = info.get("timestamp")
                 remote_results.append({
                     "gateway": name,
@@ -336,7 +338,8 @@ def api_gateway_links():
                 "service_state": service,
             })
 
-        return jsonify(remote_results)
+        from live_reflectors import overlay
+        return jsonify(overlay(remote_results))
 
     db_path = data_file("events.sqlite3")
     if not db_path.exists():
@@ -516,7 +519,7 @@ def local_radio_settings():
 
 
 
-# IR3ZZO_RUNTIME_MODES_V1
+# N0CALL_RUNTIME_MODES_V1
 @app.route('/api/runtime-modes')
 def api_runtime_modes():
     import runtime_modes
@@ -527,7 +530,7 @@ def api_runtime_modes():
     agent = remote_agent.snapshot() if remote_agent.enabled() else {}
     saved = mobile_modes_snapshot()
 
-    if agent.get("online") and saved["available"]:
+    if not state.get("available") and agent.get("online") and saved["available"]:
         state = dict(state)
         state["modes"] = {
             **state.get("modes", {}),
@@ -539,12 +542,24 @@ def api_runtime_modes():
     return jsonify(state)
 
 
+@app.route("/api/current-mode")
+def api_current_mode():
+    import current_mode
+    import runtime_modes
+
+    return jsonify(current_mode.snapshot(runtime_modes.topic_base()))
+
+
 @app.route("/api/config")
 def api_config():
     result = {
         "dashboard": {
             "language": dashboard_config.get("dashboard", "language"),
             "title": dashboard_config.get("dashboard", "title"),
+            "min_heard_duration": dashboard_config.get(
+                "dashboard", "min_heard_duration", fallback="0"),
+            "fm_net_label": dashboard_config.get(
+                "dashboard", "fm_net_label", fallback=""),
         },
         "repeater": {
             "callsign": dashboard_config.get("repeater", "callsign"),
@@ -563,6 +578,7 @@ def api_config():
         "station": {
             "organization": dashboard_config.get("station", "organization"),
             "organization_description": dashboard_config.get("station", "organization_description"),
+            "repeater_info": dashboard_config.get("station", "repeater_info", fallback=""),
             "maintainers": dashboard_config.get("station", "maintainers"),
             "collaboration": dashboard_config.get("station", "collaboration"),
         },
@@ -635,13 +651,42 @@ def api_heard():
     # Last Heard: solo trasmissioni del giorno corrente, ora italiana.
     today = datetime.now(ZoneInfo("Europe/Rome")).date().isoformat()
     history = [event for event in history if event.get("date") == today]
+
+    try:
+        minimum = float(dashboard_config.get(
+            "dashboard", "min_heard_duration", fallback="0"))
+    except (ValueError, TypeError):
+        minimum = 0.0
+
+    if 0 < minimum < float("inf"):
+        history = [
+            event for event in history
+            if not (
+                isinstance(event.get("duration"), (int, float))
+                and 0 <= event["duration"] < minimum
+            )
+        ]
     dmr_ids = get_dmr_ids()
+    nxdn_ids = get_nxdn_ids()
 
     for event in history:
-        if event.get("mode") not in ("DMR", "D-Star", "YSF"):
-            continue
-
         callsign = str(event.get("callsign") or "").strip()
+
+        if event.get("mode") == "FM" and event.get("direction") == "NET":
+            event["fm_net_label"] = dashboard_config.get(
+                "dashboard", "fm_net_label", fallback="").strip()
+
+        if event.get("mode") == "NXDN":
+            radio_id = str(event.get("source") or callsign).strip()
+            entry = nxdn_ids.get(radio_id, {})
+
+            if not callsign or callsign.isdigit():
+                callsign = entry.get("callsign") or callsign
+                event["callsign"] = callsign
+
+            event["name"] = entry.get("name") or get_operator_name(callsign)
+            event.update(get_operator_location(callsign))
+            continue
 
         if event.get("mode") == "DMR":
             radio_id = str(event.get("source") or "").strip()
@@ -653,13 +698,14 @@ def api_heard():
                     event["callsign"] = callsign
 
         event["name"] = get_operator_name(callsign)
+        event.update(get_operator_location(callsign, event.get("source") if event.get("mode") == "DMR" else None))
 
     return jsonify(history)
 
 
 @app.route("/api/live")
 def api_live():
-    history, active, fm = reconstruct()
+    active, fm = reconstruct_live()
     now = datetime.now(timezone.utc)
     timeout = 180
 
@@ -695,9 +741,19 @@ def api_live():
                 ("TG " if payload.get("group") == "yes" else "")
                 + str(payload.get("dst_id") or "")
             )
+        elif mode == "NXDN":
+            source = str(payload.get("src_id") or payload.get("src_callsign") or "")
+            callsign = str(payload.get("src_callsign") or "")
+            entry = get_nxdn_ids().get(source, {})
+
+            if not callsign or callsign.isdigit():
+                callsign = entry.get("callsign") or callsign
+
+            destination = nxdn_destination(payload)
+
         else:
             callsign = str(payload.get("src_callsign") or "")
-            source = callsign
+            source = callsign or ("FM" if mode == "FM" else "")
             destination = str(
                 payload.get("dst_callsign")
                 or payload.get("reflector")
@@ -716,6 +772,9 @@ def api_live():
             "elapsed": round(elapsed, 1),
             "_started": start_dt,
         }
+
+        if mode == "NXDN":
+            candidate["name"] = entry.get("name") or get_operator_name(callsign)
 
         if mode == "D-Star":
             candidate["reflector"] = resolve_dstar_reflector_at(
@@ -749,6 +808,11 @@ def api_live():
 
     latest = max(candidates, key=lambda x: x["_started"])
     latest.pop("_started", None)
+
+    if latest.get("mode") == "FM" and latest.get("direction") == "NET":
+        latest["fm_net_label"] = dashboard_config.get(
+            "dashboard", "fm_net_label", fallback="").strip()
+    latest.update(get_operator_location(latest.get("callsign"), latest.get("source") if latest.get("mode") == "DMR" else None))
     return jsonify(latest)
 
 

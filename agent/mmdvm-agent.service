@@ -1,16 +1,21 @@
 [Unit]
-Description=MMDVM read-only MQTT Agent
+Description=MMDVM MQTT Agent
 Wants=network-online.target
 After=network-online.target mosquitto.service
 
 [Service]
 Type=simple
 User=root
+WorkingDirectory=/opt/mmdvm-agent
 ExecStart=/usr/bin/python3 -B /opt/mmdvm-agent/agent.py --config /opt/mmdvm-agent/agent.json
 Restart=on-failure
 RestartSec=10
 TimeoutStopSec=20
 UMask=0077
+StateDirectory=mmdvm-agent
+StateDirectoryMode=0700
+PrivateDevices=true
+ExecStartPre=/usr/bin/python3 -B /opt/mmdvm-agent/setup_agent.py check
 NoNewPrivileges=true
 ProtectSystem=strict
 ProtectHome=true

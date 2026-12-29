@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""MMDVM read-only source agent. Publishes telemetry; accepts no commands."""
+"""MQTT telemetry with optional radio and system controls."""
 import argparse
 import configparser
 import datetime
@@ -15,7 +15,7 @@ import paho.mqtt.client as mqtt
 import psutil
 from gateway_monitor import GatewayMonitor
 
-VERSION = '0.1.0'
+VERSION = Path(__file__).with_name('VERSION').read_text().strip()
 UNITS = ['mmdvmhost', 'dmrgateway', 'ysfgateway', 'dstargateway', 'ircddbgateway', 'p25gateway', 'nxdngateway', 'm17gateway', 'aprsgateway']
 FIELDS = {
     'General': ['Callsign', 'Id', 'Duplex', 'Timeout'],
@@ -55,6 +55,27 @@ def radio_config(settings):
         cfg.read_file(stream)
     selected = {section: {key: cfg.get(section, key) for key in keys if cfg.has_option(section, key)}
                 for section, keys in FIELDS.items() if cfg.has_section(section)}
+    # Compatibilita MMDVMHost vecchio e nuovo.
+    for key in ('RXFrequency', 'TXFrequency'):
+        if cfg.has_option('Modem', key):
+            selected.setdefault('Info', {})[key] = cfg.get('Modem', key)
+
+    # Recupero Power e Height da DMRGateway.
+    dmr_path = Path(settings['mmdvm_ini']).with_name('DMRGateway.ini')
+    if dmr_path.is_file():
+        dmr_cfg = configparser.ConfigParser(
+            interpolation=None, strict=False
+        )
+        try:
+            dmr_cfg.read(dmr_path, encoding='utf-8-sig')
+            for key in ('Power', 'Height'):
+                if dmr_cfg.has_option('Info', key):
+                    selected.setdefault('Info', {}).setdefault(
+                        key, dmr_cfg.get('Info', key)
+                    )
+        except (OSError, configparser.Error):
+            logging.warning('DMRGateway metadata unavailable')
+
     modes = {section: cfg.getboolean(section, 'Enable', fallback=False)
              for section in ['D-Star', 'DMR', 'System Fusion', 'P25', 'NXDN', 'M17', 'POCSAG', 'FM']}
     return {'source': Path(settings['mmdvm_ini']).name, 'fields': selected, 'modes': modes,
@@ -95,11 +116,11 @@ def envelope(settings, values):
                 collected_at=stamp(), **values)
 
 def make_client(settings, broker, suffix=''):
-    client = mqtt.Client(client_id='mmdvm-agent-' + settings['node_id'] + suffix, clean_session=True)
+    client = mqtt.Client(*([mqtt.CallbackAPIVersion.VERSION2] if hasattr(mqtt,"CallbackAPIVersion") else []), client_id='mmdvm-agent-' + settings['node_id'] + suffix, clean_session=True)
     if broker.get('username'):
         client.username_pw_set(broker['username'], broker.get('password') or None)
     if broker.get('tls', False):
-        client.tls_set()
+        client.tls_set(ca_certs=broker.get('ca_file'))
     client.reconnect_delay_set(min_delay=1, max_delay=30)
     client.max_queued_messages_set(20)
     return client
@@ -115,7 +136,7 @@ def setup_mobile_control(settings, broker, client):
     node_id = settings["node_id"]
     prefix = settings["topic_prefix"]
 
-    database = Path("/var/lib/mmdvm-agent/mobile-control.sqlite3")
+    database = Path("/var/lib/mmdvm-agent") / "mobile-control.sqlite3"
 
     executor = MMDVMExecutor(
         broker,
@@ -150,7 +171,7 @@ def run(settings, broker, dry_run=False):
         time.sleep(0.2)
         values = telemetry()
         values['config'] = radio_config(settings)
-        values['gateways'] = gateway_monitor.collect_all()
+        values["gateways"] = {}
         print(json.dumps(envelope(settings, values), indent=2, ensure_ascii=False))
         return
     stopped = threading.Event()
@@ -184,7 +205,7 @@ def run(settings, broker, dry_run=False):
 
     client.will_set(prefix + '/status', json.dumps({'schema_version': 1,
         'node_id': settings['node_id'], 'online': False, 'reason': 'connection_lost'}), qos=1, retain=True)
-    def on_connect(c, userdata, flags, rc):
+    def on_connect(c, userdata, flags, rc, properties=None):
         if rc == 0:
             if control_receiver is not None:
                 result, _ = c.subscribe(
@@ -196,9 +217,9 @@ def run(settings, broker, dry_run=False):
             logging.info('Broker connected')
         else:
             logging.error('Broker rejected connection, code %s', rc)
-    def on_disconnect(c, userdata, rc):
+    def on_disconnect(c, userdata, rc, *extra):
         connected.clear()
-        if rc:
+        if (extra[0] if extra else rc) != 0:
             logging.warning('Broker disconnected, code %s', rc)
     def on_message(c, userdata, msg):
         if control_receiver is not None:
@@ -222,6 +243,20 @@ def run(settings, broker, dry_run=False):
     psutil.cpu_percent(interval=None)
     client.connect_async(broker['host'], int(broker.get('port', 1883)), keepalive=30)
     client.loop_start()
+
+    system_control = None
+
+    if settings.get('system_control_enabled') is True:
+        try:
+            from system_control import SystemControl
+            system_control = SystemControl(settings)
+            system_control.start()
+            logging.info('System control enabled')
+        except Exception:
+            logging.exception('System control unavailable')
+            if system_control is not None:
+                system_control.stop()
+            system_control = None
     logging.info('Agent started: node=%s, prefix=%s, interval=%ss', settings['node_id'], prefix, settings['interval_seconds'])
     try:
         while not stopped.is_set():
@@ -231,7 +266,7 @@ def run(settings, broker, dry_run=False):
                 values = telemetry()
 
                 try:
-                    values['gateways'] = gateway_monitor.collect_all()
+                    values["gateways"] = gateway_monitor.collect_all()
                 except Exception as exc:
                     values['gateways'] = {}
                     logging.warning(
@@ -252,6 +287,15 @@ def run(settings, broker, dry_run=False):
                     'online': True,
                     'stale_after_seconds': max(30, settings['interval_seconds'] * 3),
                     'control_ready': bool(settings.get('control_enabled', False) and control_worker is not None),
+                    'system_control_ready': bool(
+                        system_control is not None
+                        and system_control.receiver.enabled
+                    ),
+                    'reboot_enabled': bool(
+                        system_control is not None
+                        and system_control.receiver.enabled
+                        and settings.get('reboot_enabled') is True
+                    ),
                     'control_protocol_version': 1
                 })
             except Exception as exc:
@@ -263,6 +307,9 @@ def run(settings, broker, dry_run=False):
                 publish('status', {'online': False, 'reason': 'service_stopped'})
             except Exception:
                 pass
+        if system_control is not None:
+            system_control.stop()
+
         client.disconnect()
         client.loop_stop()
         if control_worker is not None:

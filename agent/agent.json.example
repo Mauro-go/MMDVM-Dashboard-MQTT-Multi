@@ -4,7 +4,10 @@
   "interval_seconds": 10,
   "mmdvm_ini": "/etc/MMDVM.ini",
   "broker_settings_file": "/opt/mmdvm-agent/broker.json",
-  "control_enabled": true,
+  "control_enabled": false,
   "mmdvm_topic_base": "mmdvm/N0CALL",
-  "mmdvm_broker_settings_file": "/opt/mmdvm-agent/mmdvm-broker.json"
+  "mmdvm_broker_settings_file": "/opt/mmdvm-agent/mmdvm-broker.json",
+  "system_control_enabled": false,
+  "system_broker_settings_file": "/opt/mmdvm-agent/system-broker.json",
+  "reboot_enabled": false
 }

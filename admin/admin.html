@@ -144,6 +144,10 @@
 }
 
 
+/* REPEATER INFO FIELD */
+#fields .field:has(textarea[data-key="repeater_info"]){grid-column:1/-1}
+#fields .field textarea[data-key="repeater_info"]{display:block;width:100%;min-height:74px;box-sizing:border-box;resize:vertical;padding:12px 15px;background:#132b40;border:1px solid #365571;border-radius:8px;color:#e7f2ff;font:inherit;line-height:1.45}
+#fields .field textarea[data-key="repeater_info"]:focus{outline:2px solid #2789df}
 /* MOBILE CONTROL ALIGN DISABLED MODES V1 */
 #fields:has(.mode-control-actions)
 .field:not(:has(.mode-control-actions)) {
@@ -178,25 +182,17 @@
 <div class="shell hidden" id="shell"><nav class="sidebar" id="navigation" aria-label="Administration"></nav><main class="panel"><h2 id="sectionTitle"></h2><p class="hint" id="sectionHint"></p><div class="fields" id="fields"></div><div id="updatesArea" class="hidden"></div><div id="securityArea" class="hidden"><form id="credentialsForm" class="fields" autocomplete="off"><div class="field"><label for="new_username" id="labelNewUsername"></label><input id="new_username" name="new_username" required autocomplete="username"></div><div class="field"><label for="current_password" id="labelCurrentPassword"></label><input id="current_password" type="password" name="current_password" required autocomplete="current-password"></div><div class="field"><label for="new_password" id="labelNewPassword"></label><input id="new_password" type="password" name="new_password" autocomplete="new-password"></div><div class="field"><label for="confirm_password" id="labelConfirmPassword"></label><input id="confirm_password" type="password" name="confirm_password" autocomplete="new-password"></div><div class="full"><button type="submit" class="btn" id="saveCredentials"></button></div></form></div><div id="configActions" class="hidden"><button type="button" class="btn" id="saveConfig"></button></div><div class="status" id="status" role="status" aria-live="polite"></div></main></div>
 <div class="footer" id="footer"></div>
 
-<div id="iv3scp-github-credit"
-     style="margin:24px auto 12px;padding:12px 10px;
-            text-align:center;color:#8294a7;font-size:12px;
-            border-top:1px solid rgba(120,150,175,.18);">
-  MMDVM Dashboard by IV3SCP ·
-  <a href="https://github.com/Mauro-go/MMDVM-Dashboard"
-     target="_blank" rel="noopener noreferrer"
-     style="color:#5ca9ff;text-decoration:none;">GitHub ↗</a>
-</div>
+
 
 </div>
 <script>
 'use strict';
 const sections=[
-{id:'dashboard',keys:['title','language']},
+{id:'dashboard',keys:['title','language','min_heard_duration','fm_net_label']},
 {id:'repeater',keys:['callsign','location','city','locator','altitude','tx_frequency','rx_frequency','shift','power','ctcss','dmr_color_code']},
 {id:'modes',keys:['dmr','dstar','ysf','fm','p25','nxdn','m17','pocsag','ax25']},
 {id:'hardware',keys:['radio','modem','computer','antenna']},
-{id:'station',keys:['organization','organization_description','maintainers','collaboration']},
+{id:'station',keys:['organization','organization_description','maintainers','collaboration','repeater_info']},
 {id:'images',keys:['banner','repeater','logo']},
 {id:'links',keys:['dstar_dashboard','dstar_dashboard_label','mmdvmhost_url','mmdvmhost_label','dmrgateway_url','dmrgateway_label','ysfgateway_url','ysfgateway_label','ircddbgateway_url','ircddbgateway_label','m17gateway_url','m17gateway_label','aprsgateway_url','aprsgateway_label']},
 {id:'deployment',keys:['mode','mmdvm_ini','node_id','agent_topic_prefix']},
@@ -207,8 +203,8 @@ const sections=[
 {id:'security',keys:[]},
 {id:'updates',keys:[]}
 ];
-const fieldIt={mode:'Utilizza Agent MQTT remoto',mmdvm_ini:'File configurazione MMDVMHost (percorso completo)',node_id:'Node ID Agent',agent_topic_prefix:'Prefisso topic Agent',title:'Titolo dashboard',language:'Lingua predefinita',callsign:'Nominativo',location:'Località',city:'Città',locator:'Locator',altitude:'Altitudine',tx_frequency:'Frequenza TX',rx_frequency:'Frequenza RX',shift:'Shift',power:'Potenza',ctcss:'CTCSS',dmr_color_code:'Color Code DMR',dmr:'DMR',dstar:'D-Star',ysf:'YSF',fm:'FM',p25:'P25',nxdn:'NXDN',m17:'M17',pocsag:'POCSAG',ax25:'AX.25',radio:'Radio',modem:'Modem',computer:'Computer',antenna:'Antenna',organization:'Organizzazione',organization_description:'Descrizione organizzazione',maintainers:'Responsabili',collaboration:'Collaborazioni',banner:'Banner',repeater:'Foto ripetitore',logo:'Logo',dstar_dashboard:'Dashboard D-Star',dstar_dashboard_label:'Nome link D-Star',mmdvmhost_url:'URL MMDVMHost',mmdvmhost_label:'Nome link MMDVMHost',dmrgateway_url:'URL DMRGateway',dmrgateway_label:'Nome link DMRGateway',ysfgateway_url:'URL YSFGateway',ysfgateway_label:'Nome link YSFGateway',ircddbgateway_url:'URL ircDDBGateway',ircddbgateway_label:'Nome link ircDDBGateway',m17gateway_url:'URL M17Gateway',m17gateway_label:'Nome link M17Gateway',aprsgateway_url:'URL APRSGateway',aprsgateway_label:'Nome link APRSGateway',mmdvm_dir:'Directory MMDVM',host:'Broker MQTT',port:'Porta',topic:'Topic',username:'Utente MQTT',password:'Nuova password MQTT',tls:'TLS',clear_password:'Elimina password salvata',agent_same_broker:'Agent: stesso broker degli eventi MMDVM',agent_host:'Broker Agent MQTT',agent_port:'Porta Agent MQTT',agent_username:'Utente Agent MQTT',agent_password:'Nuova password Agent MQTT',agent_tls:'TLS Agent',clear_agent_password:'Elimina password Agent salvata',mmdvm_file:'File MMDVM.ini',mmdvm_logs:'Log MMDVM',dmr_ids:'Database DMR ID',tg_list_dir:'Directory TalkGroup',tg_list_file:'File TalkGroup'};
-const fieldEn={mode:'Use remote MQTT Agent',mmdvm_ini:'MMDVMHost configuration file (full path)',node_id:'Agent node ID',agent_topic_prefix:'Agent topic prefix',title:'Dashboard title',language:'Default language',callsign:'Callsign',location:'Location',city:'City',locator:'Locator',altitude:'Altitude',tx_frequency:'TX frequency',rx_frequency:'RX frequency',shift:'Shift',power:'Power',ctcss:'CTCSS',dmr_color_code:'DMR color code',dmr:'DMR',dstar:'D-Star',ysf:'YSF',fm:'FM',p25:'P25',nxdn:'NXDN',m17:'M17',pocsag:'POCSAG',ax25:'AX.25',radio:'Radio',modem:'Modem',computer:'Computer',antenna:'Antenna',organization:'Organization',organization_description:'Organization description',maintainers:'Maintainers',collaboration:'Collaborations',banner:'Banner',repeater:'Repeater photo',logo:'Logo',dstar_dashboard:'D-Star dashboard',dstar_dashboard_label:'D-Star link label',mmdvmhost_url:'MMDVMHost URL',mmdvmhost_label:'MMDVMHost link label',dmrgateway_url:'DMRGateway URL',dmrgateway_label:'DMRGateway link label',ysfgateway_url:'YSFGateway URL',ysfgateway_label:'YSFGateway link label',ircddbgateway_url:'ircDDBGateway URL',ircddbgateway_label:'ircDDBGateway link label',m17gateway_url:'M17Gateway URL',m17gateway_label:'M17Gateway link label',aprsgateway_url:'APRSGateway URL',aprsgateway_label:'APRSGateway link label',mmdvm_dir:'MMDVM directory',host:'MQTT broker',port:'Port',topic:'Topic',username:'MQTT username',password:'New MQTT password',tls:'TLS',clear_password:'Clear saved password',agent_same_broker:'Agent: use same broker as MMDVM events',agent_host:'Agent MQTT broker',agent_port:'Agent MQTT port',agent_username:'Agent MQTT username',agent_password:'New Agent MQTT password',agent_tls:'Agent TLS',clear_agent_password:'Clear saved Agent password',mmdvm_file:'MMDVM.ini file',mmdvm_logs:'MMDVM logs',dmr_ids:'DMR ID database',tg_list_dir:'TalkGroup directory',tg_list_file:'TalkGroup file'};
+const fieldIt={mode:'Utilizza Agent MQTT remoto',mmdvm_ini:'File configurazione MMDVMHost (percorso completo)',node_id:'Node ID Agent',agent_topic_prefix:'Prefisso topic Agent',title:'Titolo dashboard',language:'Lingua predefinita',fm_net_label:'Dicitura FM NET',min_heard_duration:'Durata minima trasmissione (secondi)',callsign:'Nominativo',location:'Località',city:'Città',locator:'Locator',altitude:'Altitudine',tx_frequency:'Frequenza TX',rx_frequency:'Frequenza RX',shift:'Shift',power:'Potenza',ctcss:'CTCSS',dmr_color_code:'Color Code DMR',dmr:'DMR',dstar:'D-Star',ysf:'YSF',fm:'FM',p25:'P25',nxdn:'NXDN',m17:'M17',pocsag:'POCSAG',ax25:'AX.25',radio:'Radio',modem:'Modem',computer:'Computer',antenna:'Antenna',organization:'Organizzazione',organization_description:'Descrizione organizzazione',maintainers:'Responsabili',repeater_info:'Informazioni ripetitore',collaboration:'Collaborazioni',banner:'Banner',repeater:'Foto ripetitore',logo:'Logo',dstar_dashboard:'Dashboard D-Star',dstar_dashboard_label:'Nome link D-Star',mmdvmhost_url:'URL MMDVMHost',mmdvmhost_label:'Nome link MMDVMHost',dmrgateway_url:'URL DMRGateway',dmrgateway_label:'Nome link DMRGateway',ysfgateway_url:'URL YSFGateway',ysfgateway_label:'Nome link YSFGateway',ircddbgateway_url:'URL ircDDBGateway',ircddbgateway_label:'Nome link ircDDBGateway',m17gateway_url:'URL M17Gateway',m17gateway_label:'Nome link M17Gateway',aprsgateway_url:'URL APRSGateway',aprsgateway_label:'Nome link APRSGateway',mmdvm_dir:'Directory MMDVM',host:'Broker MQTT',port:'Porta',topic:'Topic',username:'Utente MQTT',password:'Nuova password MQTT',tls:'TLS',clear_password:'Elimina password salvata',agent_same_broker:'Agent: stesso broker degli eventi MMDVM',agent_host:'Broker Agent MQTT',agent_port:'Porta Agent MQTT',agent_username:'Utente Agent MQTT',agent_password:'Nuova password Agent MQTT',agent_tls:'TLS Agent',clear_agent_password:'Elimina password Agent salvata',mmdvm_file:'File MMDVM.ini',mmdvm_logs:'Log MMDVM',dmr_ids:'Database DMR ID',tg_list_dir:'Directory TalkGroup',tg_list_file:'File TalkGroup'};
+const fieldEn={mode:'Use remote MQTT Agent',mmdvm_ini:'MMDVMHost configuration file (full path)',node_id:'Agent node ID',agent_topic_prefix:'Agent topic prefix',title:'Dashboard title',language:'Default language',fm_net_label:'FM NET label',min_heard_duration:'Minimum transmission duration (seconds)',callsign:'Callsign',location:'Location',city:'City',locator:'Locator',altitude:'Altitude',tx_frequency:'TX frequency',rx_frequency:'RX frequency',shift:'Shift',power:'Power',ctcss:'CTCSS',dmr_color_code:'DMR color code',dmr:'DMR',dstar:'D-Star',ysf:'YSF',fm:'FM',p25:'P25',nxdn:'NXDN',m17:'M17',pocsag:'POCSAG',ax25:'AX.25',radio:'Radio',modem:'Modem',computer:'Computer',antenna:'Antenna',organization:'Organization',organization_description:'Organization description',maintainers:'Maintainers',collaboration:'Collaborations',banner:'Banner',repeater:'Repeater photo',logo:'Logo',dstar_dashboard:'D-Star dashboard',dstar_dashboard_label:'D-Star link label',mmdvmhost_url:'MMDVMHost URL',mmdvmhost_label:'MMDVMHost link label',dmrgateway_url:'DMRGateway URL',dmrgateway_label:'DMRGateway link label',ysfgateway_url:'YSFGateway URL',ysfgateway_label:'YSFGateway link label',ircddbgateway_url:'ircDDBGateway URL',ircddbgateway_label:'ircDDBGateway link label',m17gateway_url:'M17Gateway URL',m17gateway_label:'M17Gateway link label',aprsgateway_url:'APRSGateway URL',aprsgateway_label:'APRSGateway link label',mmdvm_dir:'MMDVM directory',host:'MQTT broker',port:'Port',topic:'Topic',username:'MQTT username',password:'New MQTT password',tls:'TLS',clear_password:'Clear saved password',agent_same_broker:'Agent: use same broker as MMDVM events',agent_host:'Agent MQTT broker',agent_port:'Agent MQTT port',agent_username:'Agent MQTT username',agent_password:'New Agent MQTT password',agent_tls:'Agent TLS',clear_agent_password:'Clear saved Agent password',mmdvm_file:'MMDVM.ini file',mmdvm_logs:'MMDVM logs',dmr_ids:'DMR ID database',tg_list_dir:'TalkGroup directory',tg_list_file:'TalkGroup file'};
 const dict={
 it:{subtitle:'Configurazione del sistema',preview:'AMMINISTRAZIONE',notice:'Le impostazioni della dashboard sono modificabili. I parametri radio letti automaticamente da MMDVM.ini o dall’Agent MQTT sono contrassegnati con 🔒 e non modificabili. I valori non disponibili possono essere inseriti manualmente. Le modalità radio sono in sola lettura.',footer:'Area amministrativa MMDVM Dashboard · Connessione HTTPS richiesta',setupTitle:'Prima configurazione',setupHint:'Inserisci il token di attivazione conservato sul server e scegli le credenziali amministrative. Il token verrà utilizzato una sola volta.',loginTitle:'Accesso amministratore',loginHint:'Accedi con le credenziali scelte durante la prima configurazione.',setup:'Crea amministratore',login:'Accedi',logout:'Esci',token:'Token di attivazione',username:'Nome utente',password:'Password',confirm:'Conferma password',newUsername:'Nome utente nuovo (o attuale)',currentPassword:'Password attuale',newPassword:'Nuova password (lascia vuoto per non cambiarla)',confirmPassword:'Conferma nuova password',saveCredentials:'Aggiorna credenziali',saveConfig:'Salva modifiche',configSaved:'Configurazione salvata correttamente.',ready:'Dati caricati da /api/config.',offline:'Impossibile caricare i dati della dashboard.',credentialsChanged:'Credenziali aggiornate. Effettua nuovamente il login.',created:'Amministratore creato. Ora effettua il login.',mismatch:'Le password non coincidono.',loading:'Caricamento…',error:'Operazione non riuscita',yes:'Attivo',no:'Disattivo',unknown:'Non disponibile',sections:{deployment:'Collegamento MMDVM',dashboard:'Generale',repeater:'Ripetitore',modes:'Modalità radio',hardware:'Hardware',station:'Stazione e organizzazione',images:'Immagini',links:'Collegamenti',paths:'Percorsi dei file',brandmeister:'Talkgroup BrandMeister',mqtt:'MQTT',telegram:'Telegram Bot',security:'Sicurezza e accesso',updates:'Aggiornamenti'},hints:{deployment:'Seleziona Agent remoto oppure MMDVM.ini locale.',dashboard:'Titolo e lingua predefinita della dashboard.',repeater:'Dati identificativi e frequenze del ripetitore.',modes:'Stato operativo delle modalità radio aggiornato tramite MQTT. I comandi possono modificare il funzionamento del ripetitore.',hardware:'Apparati e antenna installati.',station:'Organizzazione, responsabili e collaborazioni.',images:'Percorsi delle immagini utilizzate dalla dashboard.',links:'Collegamenti a servizi esterni.',paths:'Percorsi dei file utilizzati dal backend.',mqtt:'Connessione al broker MQTT esistente. La password vuota resta invariata.',telegram:'Configura le notifiche delle trasmissioni radio inviate tramite Telegram.',updates:'Verifica la versione installata e gestisci gli aggiornamenti.',security:'Per cambiare il nome utente, inserisci quello desiderato e la password attuale. La nuova password è facoltativa.'},fields:fieldIt},
 en:{subtitle:'System configuration',preview:'ADMINISTRATION',notice:'Dashboard settings can be edited. Radio parameters automatically read from MMDVM.ini or the MQTT Agent are marked with 🔒 and cannot be edited. Unavailable values can be entered manually. Radio modes are read-only.',footer:'MMDVM Dashboard administration · HTTPS connection required',setupTitle:'Initial setup',setupHint:'Enter the activation token stored on the server and choose administrator credentials. The token can only be used once.',loginTitle:'Administrator login',loginHint:'Sign in using the credentials created during initial setup.',setup:'Create administrator',login:'Sign in',logout:'Log out',token:'Activation token',username:'Username',password:'Password',confirm:'Confirm password',newUsername:'New (or current) username',currentPassword:'Current password',newPassword:'New password (leave blank to keep it)',confirmPassword:'Confirm new password',saveCredentials:'Update credentials',saveConfig:'Save changes',configSaved:'Configuration saved successfully.',ready:'Data loaded from /api/config.',offline:'Unable to load dashboard data.',credentialsChanged:'Credentials updated. Please sign in again.',created:'Administrator created. Please sign in.',mismatch:'Passwords do not match.',loading:'Loading…',error:'Operation failed',yes:'Enabled',no:'Disabled',unknown:'Unavailable',sections:{deployment:'MMDVM connection',dashboard:'General',repeater:'Repeater',modes:'Radio modes',hardware:'Hardware',station:'Station and organization',images:'Images',links:'Links',paths:'File paths',brandmeister:'BrandMeister talkgroups',mqtt:'MQTT',telegram:'Telegram Bot',security:'Security and access',updates:'Updates'},hints:{deployment:'Select remote Agent or local MMDVM.ini.',dashboard:'Dashboard title and default language.',repeater:'Repeater identity and frequencies.',modes:'Radio mode status updated via MQTT. Commands can change repeater operation.',hardware:'Installed equipment and antenna.',station:'Organization, maintainers and collaborations.',images:'Image paths used by the dashboard.',links:'Links to external services.',paths:'File paths used by the backend.',mqtt:'Connection to the existing MQTT broker. Blank password keeps the saved value.',telegram:'Configure radio transmission notifications sent through Telegram.',updates:'Check the installed version and manage updates.',security:'To change the username, enter the desired name and your current password. A new password is optional.'},fields:fieldEn}
@@ -262,7 +258,7 @@ async function mobileWaitOperation(id, output) {
   }
   await new Promise(resolve=>setTimeout(resolve,1000));
  }
- throw new Error('Timeout: verifica lo stato dell’operazione');
+ throw new Error((lang==='it' ? "Timeout: verifica lo stato dell’operazione" : "Timeout: check the operation status"));
 }
 
 
@@ -291,13 +287,13 @@ function renderSpecialCommands() {
 
  const commands = [
   ['MODE IDLE','mode idle'],
-  ['FORZA D-STAR','mode d-star'],
-  ['FORZA DMR','mode dmr'],
-  ['FORZA YSF','mode ysf'],
-  ['FORZA FM','mode fm'],
-  ['FORZA P25','mode p25'],
-  ['FORZA NXDN','mode nxdn'],
-  ['FORZA M17','mode m17'],
+  [(lang==='it' ? "FORZA D-STAR" : "FORCE D-STAR"),'mode d-star'],
+  [(lang==='it' ? "FORZA DMR" : "FORCE DMR"),'mode dmr'],
+  [(lang==='it' ? "FORZA YSF" : "FORCE YSF"),'mode ysf'],
+  [(lang==='it' ? "FORZA FM" : "FORCE FM"),'mode fm'],
+  [(lang==='it' ? "FORZA P25" : "FORCE P25"),'mode p25'],
+  [(lang==='it' ? "FORZA NXDN" : "FORCE NXDN"),'mode nxdn'],
+  [(lang==='it' ? "FORZA M17" : "FORCE M17"),'mode m17'],
   ['MODE LOCKOUT','mode lockout'],
   ['RELOAD','reload']
  ];
@@ -327,12 +323,14 @@ function renderSpecialCommands() {
    if (mobileControlBusy) return;
 
    const warning = command==='reload'
-    ? '\nATTENZIONE: può interrompere temporaneamente il servizio.'
+    ? (lang==='it' ? "\nATTENZIONE: può interrompere temporaneamente il servizio." : "\nWARNING: may temporarily interrupt the service.")
     : command==='mode lockout'
-     ? '\nATTENZIONE: può bloccare l’attività radio.'
-     : '\nPuò modificare il funzionamento del ripetitore.';
+     ? (lang==='it' ? "\nATTENZIONE: può bloccare l’attività radio." : "\nWARNING: may block radio activity.")
+     : (lang==='it' ? "\nPuò modificare il funzionamento del ripetitore." : "\nMay change repeater operation.");
 
-   if (!confirm('Confermi '+label+' su IR3ZZO?'+warning))
+   if (!confirm((lang==='it' ? 'Confermi ' : 'Confirm ')+label+
+    (lang==='it' ? ' su ' : ' on ')+
+    (config.repeater?.callsign || 'MMDVM')+'?'+warning))
     return;
 
    mobileControlBusy = true;
@@ -341,7 +339,7 @@ function renderSpecialCommands() {
    buttons.forEach(b=>b.disabled=true);
 
    result.style.color='#b9d2eb';
-   result.textContent='Invio '+command+'…';
+   result.textContent=(lang==='it' ? "Invio " : "Sending ")+command+'…';
 
    try {
     const queued = await mobileApi('commands',{
@@ -358,15 +356,15 @@ function renderSpecialCommands() {
      throw new Error(operation.result||operation.status);
 
     result.style.color='var(--green)';
-    result.textContent='Comando '+command+' completato.';
+    result.textContent=(lang==='it' ? "Comando " : "Command ")+command+(lang==='it' ? " completato." : " completed.");
 
    } catch(error) {
     result.style.color='#ff9f9f';
-    result.textContent='Errore: '+error.message;
+    result.textContent=(lang==='it' ? "Errore: " : "Error: ")+error.message;
    } finally {
     mobileControlBusy=false;
     buttons.forEach(b=>b.disabled=false);
-    if (active==='modes') renderModeControlsState();
+    if (active==='modes') renderModeControlsState(true);
    }
   });
 
@@ -377,7 +375,7 @@ function renderSpecialCommands() {
  const note = document.createElement('p');
  note.style.cssText='color:#b9d2eb;margin:14px 0 0';
  note.textContent =
-  'I comandi MODE forzano una modalità operativa, ma STATUS non conferma il modo RF corrente. RELOAD può interrompere temporaneamente il servizio.';
+  (lang==='it' ? "I comandi MODE forzano una modalità operativa, ma STATUS non conferma il modo RF corrente. RELOAD può interrompere temporaneamente il servizio." : "MODE commands force an operating mode, but STATUS does not confirm the current RF mode. RELOAD may temporarily interrupt the service.");
 
 
  // CW_CONTROL_V1
@@ -396,15 +394,15 @@ function renderSpecialCommands() {
  const cwInput = document.createElement('input');
  cwInput.type = 'text';
  cwInput.maxLength = 60;
- cwInput.placeholder = 'Messaggio CW (max 60 caratteri)';
- cwInput.setAttribute('aria-label','Messaggio CW');
+ cwInput.placeholder = (lang==='it' ? "Messaggio CW (max 60 caratteri)" : "CW message (max 60 characters)");
+ cwInput.setAttribute('aria-label',(lang==='it' ? "Messaggio CW" : "CW message"));
  cwInput.style.cssText =
   'flex:1 1 260px;min-width:0;text-transform:uppercase';
 
  const cwButton = document.createElement('button');
  cwButton.type = 'button';
  cwButton.className = 'btn';
- cwButton.textContent = 'INVIA CW';
+ cwButton.textContent = (lang==='it' ? "INVIA CW" : "SEND CW");
  cwButton.style.cssText =
   'background:#214e79;border:1px solid #4085bd;color:white;' +
   'padding:7px 12px;border-radius:7px;font-size:12px;' +
@@ -417,7 +415,7 @@ function renderSpecialCommands() {
  const cwNote = document.createElement('p');
  cwNote.style.color = 'var(--muted)';
  cwNote.textContent =
-  'Il comando porta il modem in IDLE. La conferma MQTT non garantisce l’effettiva trasmissione.';
+  (lang==='it' ? "Il comando porta il modem in IDLE. La conferma MQTT non garantisce l’effettiva trasmissione." : "This command sets the modem to IDLE. MQTT acknowledgement does not guarantee actual RF transmission.");
 
  cwButton.addEventListener('click', async()=>{
   if(mobileControlBusy) return;
@@ -426,13 +424,15 @@ function renderSpecialCommands() {
 
   if(!/^[A-Z0-9 /.-]{1,60}$/.test(message)){
    cwResult.textContent =
-    'Usa da 1 a 60 caratteri: lettere, numeri, spazi, / . -';
+    (lang==='it' ? "Usa da 1 a 60 caratteri: lettere, numeri, spazi, / . -" : "Use 1 to 60 characters: letters, numbers, spaces, / . -");
    return;
   }
 
   if(!confirm(
-   'Confermi la trasmissione CW su IR3ZZO?\n\n'+
-   message+'\n\nIl modem passerà in IDLE.'
+   (lang==='it' ? 'Confermi la trasmissione CW su ' :
+    'Confirm CW transmission on ')+
+    (config.repeater?.callsign || 'MMDVM')+'?\n\n'+
+   message+(lang==='it' ? "\n\nIl modem passerà in IDLE." : "\n\nThe modem will enter IDLE.")
   )) return;
 
   mobileControlBusy=true;
@@ -442,7 +442,7 @@ function renderSpecialCommands() {
    .forEach(b=>b.disabled=true);
 
   cwResult.style.color='var(--muted)';
-  cwResult.textContent='Invio comando CW…';
+  cwResult.textContent=(lang==='it' ? "Invio comando CW…" : "Sending CW command…");
 
   try {
    const queued=await mobileApi('commands',{
@@ -459,15 +459,15 @@ function renderSpecialCommands() {
 
    cwResult.style.color='var(--green)';
    cwResult.textContent=
-    'Comando CW accettato. Trasmissione RF non verificata.';
+    (lang==='it' ? "Comando CW accettato. Trasmissione RF non verificata." : "CW command accepted. RF transmission not verified.");
   } catch(error) {
    cwResult.style.color='#ff9f9f';
-   cwResult.textContent='Errore: '+error.message;
+   cwResult.textContent=(lang==='it' ? "Errore: " : "Error: ")+error.message;
   } finally {
    mobileControlBusy=false;
    cwButton.disabled=false;
    buttons.forEach(b=>b.disabled=false);
-   if(active==='modes') renderModeControlsState();
+   if(active==='modes') renderModeControlsState(true);
   }
  });
 
@@ -479,12 +479,19 @@ function renderSpecialCommands() {
  document.getElementById('fields').appendChild(container);
 }
 
-function renderModeControlsState() {
- mobileApi('capabilities').then(data=>{
+function renderModeControlsState(initial=false) {
+  if(initial) for(const mode of mobileModeKeys) {
+    const input=document.querySelector('#fields [data-key="'+mode+'"]');
+    if(!input) continue;
+    input.value=tr().unknown;
+    const wrap=input.closest('.field');
+    if(wrap) wrap.querySelectorAll('[data-action]').forEach(button=>button.disabled=true);
+  }
+ mobileApi('capabilities').then(async data=>{const runtime=await fetch('/api/runtime-modes',{cache:'no-store'}).then(r=>r.json()).catch(()=>null);
   for (const mode of mobileModeKeys) {
    const input=document.querySelector('#fields [data-key="'+mode+'"]');
    if (!input) continue;
-   const state=data.modes?.[mode]||'unknown';
+   const state=(runtime?.available?runtime.modes?.[mode]:null)||data.modes?.[mode]||'unknown';
    const enabled=state==='conn'||state==='disc';
    const disabled=state==='n/a';
    const wrap=input.closest('.field');
@@ -496,6 +503,8 @@ function renderModeControlsState() {
   }
  }).catch(error=>console.error('Mobile Control:',error));
 }
+
+setInterval(()=>{if(document.querySelector('#fields [data-key="dmr"]'))renderModeControlsState();},10000);
 
 function renderModeControls() {
  for (const mode of mobileModeKeys) {
@@ -525,8 +534,8 @@ function renderModeControls() {
     const command = action+' '+mode;
 
     if (!confirm(lang==='it'
-      ? 'Confermi il comando "'+command.toUpperCase()+'" su IR3ZZO?'
-      : 'Confirm "'+command.toUpperCase()+'" on IR3ZZO?')) return;
+      ? 'Confermi il comando "'+command.toUpperCase()+'" su '+(config.repeater?.callsign || 'MMDVM')+'?'
+      : 'Confirm "'+command.toUpperCase()+'" on '+(config.repeater?.callsign || 'MMDVM')+'?')) return;
 
     if (mobileControlBusy) return;
 
@@ -573,7 +582,7 @@ function renderModeControls() {
 
     } catch(error) {
      result.style.color='#ff9f9f';
-     result.textContent='Errore: '+error.message;
+     result.textContent=(lang==='it' ? "Errore: " : "Error: ")+error.message;
     } finally {
      mobileControlBusy=false;
      if (active === 'modes') renderPanel();
@@ -590,25 +599,7 @@ function renderModeControls() {
  renderSpecialCommands();
 
  // Legge lo stato reale delle modalità dall'API.
- mobileApi('capabilities').then(data => {
-  for (const mode of mobileModeKeys) {
-   const input = document.querySelector('#fields [data-key="'+mode+'"]');
-   if (!input) continue;
-
-   const state = data.modes?.[mode] || 'unknown';
-   const active = state === 'conn' || state === 'disc';
-   const disabled = state === 'n/a';
-
-   const enable = input.closest('.field')
-    .querySelector('[data-action="enable"]');
-   const disable = input.closest('.field')
-    .querySelector('[data-action="disable"]');
-
-   input.value = active ? tr().yes : disabled ? tr().no : tr().unknown;
-   enable.disabled = mobileControlBusy || !data.state_available || active || (!active && !disabled);
-   disable.disabled = mobileControlBusy || !data.state_available || disabled || (!active && !disabled);
-  }
- }).catch(error => console.error('Mobile Control:',error));
+ renderModeControlsState(true);
 }
 
 
@@ -619,7 +610,7 @@ function renderPanel(){const t=tr();$('authbox').classList.add('hidden');$('shel
 }
 if(active==='brandmeister'){renderBrandmeister();status($('status'),'');return}if(active==='telegram'){renderTelegram();status($('status'),'');return}if(active==='security'){$('labelNewUsername').textContent=t.newUsername;$('labelCurrentPassword').textContent=t.currentPassword;$('labelNewPassword').textContent=t.newPassword;$('labelConfirmPassword').textContent=t.confirmPassword;$('saveCredentials').textContent=t.saveCredentials;status($('status'),'');return}
 const section=sections.find(s=>s.id===active);for(const key of section.keys){const wrap=document.createElement('div');wrap.className='field';const label=document.createElement('label');label.textContent=t.fields[key]||key;const input=document.createElement(
- (key==='language'&&active==='dashboard')||(active==='mqtt'&&(key==='tls'||key==='agent_tls'))?'select':'input'
+ key==='repeater_info'?'textarea':((key==='language'&&active==='dashboard')||(active==='mqtt'&&(key==='tls'||key==='agent_tls'))?'select':'input')
 );
 if(input.tagName==='SELECT'){
  for(const [value,name] of (active==='mqtt'?[['false',lang==='it'?'No':'No'],['true',lang==='it'?'Sì':'Yes']]:[['it','Italiano'],['en','English']])){
@@ -629,8 +620,29 @@ if(input.tagName==='SELECT'){
   input.appendChild(option);
  }
 }else{
- input.type=active==='deployment'&&key==='mode'?'checkbox':active==='mqtt'&&(key==='password'||key==='agent_password')?'password':active==='mqtt'&&(['clear_password','clear_agent_password','agent_same_broker'].includes(key))?'checkbox':'text';
+ if(input.tagName==='INPUT')input.type=active==='deployment'&&key==='mode'?'checkbox':active==='mqtt'&&(key==='password'||key==='agent_password')?'password':active==='mqtt'&&(['clear_password','clear_agent_password','agent_same_broker'].includes(key))?'checkbox':'text';
  if(active==='mqtt'&&(key==='port'||key==='agent_port'))input.type='number';
+ if(active==='dashboard'&&key==='fm_net_label'){
+  input.maxLength=64;
+  input.placeholder='SVXLink';
+  const hint=document.createElement('small');
+  hint.textContent=lang==='it'
+   ?'Vuoto = nessun suffisso.'
+   :'Empty = no suffix.';
+  label.appendChild(document.createElement('br'));
+  label.appendChild(hint);
+ }
+ if(active==='dashboard'&&key==='min_heard_duration'){
+  input.type='number';
+  input.min='0';
+  input.step='any';
+  const hint=document.createElement('small');
+  hint.textContent=lang==='it'
+   ?'0 = filtro disabilitato. Tutte le modalita RF e NET.'
+   :'0 = filter disabled. All RF and NET modes.';
+  label.appendChild(document.createElement('br'));
+  label.appendChild(hint);
+ }
 }
 if(active==='mqtt'&&(key==='clear_password'||key==='clear_agent_password'||key==='agent_same_broker')){
  input.style.width='auto';
@@ -655,6 +667,7 @@ if(active==='repeater' && (config.repeater_managed_fields||[]).includes(key)){
  note.style.marginLeft='8px';
  label.appendChild(note);
 }
+if(key==='repeater_info'){input.rows=2;input.maxLength=300;input.placeholder='TS1: TG 222 · TS2: TG 222104';}
 input.dataset.key=key;let val=config[active]?.[key];if(active==='modes')val=typeof val==='boolean'?(val?t.yes:t.no):t.unknown;if(active==='mqtt'&&(key==='password'||key==='agent_password')){val='';input.placeholder=config.mqtt?.[key==='password'?'password_set':'agent_password_set']?(lang==='it'?'Password già impostata':'Password already set'):'';input.autocomplete='new-password'}if(active==='deployment'&&key==='mode'){input.checked=val==='remote';input.style.width='auto';input.style.height='auto';input.style.margin='0';input.addEventListener('change',updateDeploymentFields);}else if(active==='mqtt'&&(key==='clear_password'||key==='clear_agent_password'||key==='agent_same_broker')){input.checked=key==='agent_same_broker'?val!==false:false;input.style.width='auto';if(key==='agent_same_broker')input.addEventListener('change',toggleAdminAgentFields)}else if(!(active==='deployment'&&key==='mode')){input.value=val==null?'':String(val)}wrap.append(label,input);
 if(active==='images'){
  const sizes={
@@ -1129,7 +1142,7 @@ $('saveConfig').addEventListener('click',async()=>{
  if(section==='modes'||section==='security')return;
  if(section==='brandmeister'){await saveBrandmeister();return;}if(section==='telegram'){await saveTelegram();return;}
  const changes={};
- for(const input of $('fields').querySelectorAll('input[data-key],select[data-key]')){
+ for(const input of $('fields').querySelectorAll('input[data-key],select[data-key],textarea[data-key]')){
   if(section==='mqtt'&&(['clear_password','clear_agent_password','agent_same_broker'].includes(input.dataset.key)))changes[input.dataset.key]=input.checked;
   else if(section==='mqtt'&&(['tls','agent_tls'].includes(input.dataset.key)))changes[input.dataset.key]=input.value==='true';
   else if(section==='mqtt'&&(['password','agent_password'].includes(input.dataset.key))&&!input.value)continue;else if(section==='mqtt'&&input.dataset.key.startsWith('agent_')&&input.dataset.key!=='agent_same_broker'&&config.mqtt?.agent_same_broker!==false&&changes.agent_same_broker!==false)continue;
